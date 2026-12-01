@@ -1,0 +1,23 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "the-gardener",
+  "displayName": "The Gardener",
+  "version": "1.0.0",
+  "description": "Just like a gardener tending your backyard, The Gardener checks your git diff before AI finishes—catching silent errors, safety bypasses, and debug bloat.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "John Lloyd Canoy",
+    "url": "https://github.com/JohnLloydCanoy"
+  },
+  "homepage": "https://github.com/JohnLloydCanoy/the-gardener#readme",
+  "repository": "https://github.com/JohnLloydCanoy/the-gardener",
+  "license": "MIT",
+  "keywords": [
+    "code-quality",
+    "static-analysis",
+    "diff-review",
+    "clean-code",
+    "error-handling",
+    "guardrails"
+  ]
+}
