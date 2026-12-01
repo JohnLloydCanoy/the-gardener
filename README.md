@@ -1,4 +1,4 @@
-# 🌱 Gardener
+#  THE GARDENER
 
 **Gardener** is an AI coding agent plugin for **Antigravity (`agy` CLI)** that anchors codebase quality by pruning bloated AI diffs, preventing over-engineered boilerplate, and weeding out dead code and silent errors.
 
