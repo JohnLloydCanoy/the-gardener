@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="The Gardener logo">
+  <rect x="12" y="12" width="104" height="104" rx="24" fill="#064E3B" stroke="#10B981" stroke-opacity="0.4" stroke-width="2"/>
+  <path d="M38 90 C38 54 56 36 90 36 L38 90 Z" fill="#ECFDF5"/>
+  <path d="M90 36 C90 70 72 90 38 90 L90 36 Z" fill="#6EE7B7"/>
+  <path d="M32 96 L42 86" stroke="#ECFDF5" stroke-width="5" stroke-linecap="round"/>
+  <path d="M42 86 L74 54" stroke="#064E3B" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M56 72 L56 60" stroke="#064E3B" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M60 68 L72 68" stroke="#064E3B" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

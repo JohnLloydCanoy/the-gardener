@@ -1,0 +1,12 @@
+{
+  "the-gardener": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./dist/gardener.mjs --hook stop",
+        "timeout": 10
+      }
+    ]
+  }
+}

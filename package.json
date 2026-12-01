@@ -1,0 +1,35 @@
+{
+  "name": "the-gardener",
+  "version": "1.0.0",
+  "description": "Just like a gardener tending your backyard, The Gardener checks your git diff before AI finishes—catching silent errors, safety bypasses, and debug bloat.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": {
+    "name": "John Lloyd Canoy",
+    "url": "https://github.com/JohnLloydCanoy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JohnLloydCanoy/the-gardener.git"
+  },
+  "homepage": "https://github.com/JohnLloydCanoy/the-gardener#readme",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check-version": "node scripts/check-version-sync.mjs"
+  },
+  "dependencies": {
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}
