@@ -62,7 +62,7 @@ AI coding agents optimize for *getting a task working*, often across multi-turn 
 | **2. Silent Errors** | Empty `catch (e) {}` / `except: pass` blocks, or catches silently returning `null`/`[]`/`false` without logging or rethrowing. | Rules enforce explicit error handling; `Stop` hook scanner deterministically blocks empty `catch`/`except` blocks and warns on silent fallback returns. |
 | **3. Over-Engineered Boilerplate** | Single-use non-exported interfaces/types and pass-through wrapper functions/classes that add indirection without value. | Prevented proactively by always-on minimalism guardrails in `rules/AGENTS.md` favoring direct, idiomatic code. |
 | **4. Bloated Diffs** | Oversized newly-added functions, stray `console.log`/`print()`/`debugger` statements, and chatty comment narration churn. | Rules keep functions focused; `Stop` hook scanner deterministically blocks stray `debugger`/`breakpoint()` calls and warns on debug logs and excessive comment churn. |
-| **5. AI Shortcuts & Safety Bypasses** | Type/lint suppressions (`@ts-ignore`, `as any`, `eslint-disable`, bare `# type: ignore`/`# noqa`), skipped tests (`it.skip`, `@pytest.mark.skip`), and placeholder stubs (`TODO`/`NotImplementedError`). | Rules prohibit faking completion via suppressions or stubs; `Stop` hook scanner deterministically blocks newly-added safety bypasses, skipped tests, and unimplemented stubs. |
+| **5. AI Shortcuts & Safety Bypasses** | Comment-based type/lint suppressions (`@ts-ignore`, `eslint-disable`, bare `# type: ignore`/`# noqa`), skipped tests (`it.skip`, `@pytest.mark.skip`), placeholder stubs (`TODO`/`NotImplementedError`), and `as any` casts in production code. | Rules prohibit faking completion via suppressions or stubs; `Stop` hook scanner deterministically blocks comment-based safety bypasses, skipped tests, and unimplemented stubs, while warning on `as any` casts in production code. |
 
 ### Explicit Non-Goals (What The Gardener Does *Not* Replace)
 
@@ -84,10 +84,10 @@ The Gardener is an **AI-diff hygiene layer**, not a replacement for your existin
    - **Decision:** Keep the repository root as `<plugin-root>` and commit the single compiled ~50 KB `dist/gardener.mjs` bundle on `main`, enforced by a CI freshness check (`git diff --exit-code dist/`).
 
 2. **v1.0 Zero-WASM Comment/String-Aware Scanner + Always-On Rules**
-   - **Decision:** Use a **zero-dependency extension-aware comment/string lexer & block scanner** (`src/scanner/lexer.ts` + `src/scanner/blocks.ts`) bundled into a single ~50 KB `dist/gardener.mjs` that runs in `<50ms` across **all languages** with zero native or WASM binaries. Deterministic high-signal bugs (8 rules) are checked automatically by the `Stop` hook scanner, while semantic concerns (dead code, single-use wrappers, oversized functions) are steered proactively via `rules/AGENTS.md`.
+   - **Decision:** Use a **zero-dependency extension-aware comment/string lexer & block scanner** (`src/scanner/lexer.ts` + `src/scanner/blocks.ts`) bundled into a single ~50 KB `dist/gardener.mjs` that runs in `<50ms` across **all languages** with zero native or WASM binaries. Deterministic high-signal bugs (9 rules) are checked automatically by the `Stop` hook scanner, while semantic concerns (dead code, single-use wrappers, oversized functions) are steered proactively via `rules/AGENTS.md`.
 
 3. **Default `Stop` Hook Blocking Severity**
-   - **Decision:** **Block (`decision: "continue"`) only on the 5 deterministic `error`-severity scanner rules** (`silent-errors/empty-catch`, `diff-bloat/stray-debugger`, `anti-cheating/safety-suppression`, `anti-cheating/skipped-test`, `anti-cheating/unimplemented-stub`). The 3 deterministic `warn` scanner rules (`silent-errors/swallowed-error`, `diff-bloat/stray-debug-log`, `diff-bloat/excessive-comment-churn`) are informational by default and can be upgraded to blocking via `"blockOn": "warn"` in `.gardener.json`. Semantic concerns (`dead-code/*`, `over-engineering/*`, `diff-bloat/oversized-function`) are handled proactively by Layer 1 (`rules/AGENTS.md`) rather than the local `Stop` hook scanner.
+   - **Decision:** **Block (`decision: "continue"`) only on the 5 deterministic `error`-severity scanner rules** (`silent-errors/empty-catch`, `diff-bloat/stray-debugger`, `anti-cheating/safety-suppression`, `anti-cheating/skipped-test`, `anti-cheating/unimplemented-stub`). The 4 deterministic `warn` scanner rules (`silent-errors/swallowed-error`, `diff-bloat/stray-debug-log`, `diff-bloat/excessive-comment-churn`, `anti-cheating/unsafe-type-cast`) are informational by default and can be upgraded to blocking via `"blockOn": "warn"` in `.gardener.json`. Semantic concerns (`dead-code/*`, `over-engineering/*`, `diff-bloat/oversized-function`) are handled proactively by Layer 1 (`rules/AGENTS.md`) rather than the local `Stop` hook scanner.
 
 4. **Cleanup of Existing Placeholder Files (Zero-Skill v1.0)**
    - **Decision:**
@@ -148,7 +148,7 @@ gardener/                                      # Repository root == <plugin-root
 │   │   ├── suppressions.ts            [NEW]    # Parses gardener-ignore-next-line & gardener-ignore-file
 │   │   ├── silent-errors.ts           [NEW]    # silent-errors/empty-catch, silent-errors/swallowed-error
 │   │   ├── diff-bloat.ts              [NEW]    # diff-bloat/stray-debugger, stray-debug-log, comment-churn
-│   │   └── anti-cheating.ts           [NEW]    # anti-cheating/safety-suppression, skipped-test, unimplemented-stub
+│   │   └── anti-cheating.ts           [NEW]    # anti-cheating/safety-suppression, unsafe-type-cast, skipped-test, unimplemented-stub
 │   ├── hooks/
 │   │   ├── io.ts                      [NEW]    # Stdin JSON reader, stdout JSON writer, fail-open wrapper
 │   │   └── stop.ts                    [NEW]    # Stop hook handler + dirty-tree guard + turn-scoped retry/diff-hash guard
@@ -352,7 +352,8 @@ Apply these constraints to every code edit:
 - Reuse existing utilities and patterns in the repository.
 
 ## 5. Never Fake Completion or Bypass Safety Checks
-- Never add `@ts-ignore`, `as any`, `eslint-disable`, bare `# type: ignore`/`# noqa`, `.skip()` on tests, or placeholder `TODO`/`NotImplementedError` stubs to silence errors or fake passing work.
+- Never add `@ts-ignore`, `eslint-disable`, bare `# type: ignore`/`# noqa`, `.skip()` on tests, or placeholder `TODO`/`NotImplementedError` stubs to silence errors or fake passing work.
+- Avoid `as any` in production code; prefer `unknown` or proper types unless crossing an untyped third-party boundary or writing test mocks.
 
 ## 6. Fix Flagged Issues Responsibly
 - When The Gardener's `Stop` hook flags issues, fix genuine bugs directly. Only add `// gardener-ignore-next-line <rule-id>` (or `# gardener-ignore-next-line <rule-id>`) with a brief reason when strictly intentional.
@@ -512,12 +513,18 @@ All Git commands execute via `child_process.execFileSync("git", args, { cwd, enc
 | **Option C: TypeScript Compiler API (`typescript`)** | Single file ~3.6 MB minified | ~90–140ms cold start | TS, TSX, JS, JSX only | Heavy parse overhead on every `Stop` hook invocation. |
 
 **Selected v1.0 Architecture (Option A):**
-- **`src/scanner/lexer.ts`** selects comment syntax **by file extension** so language operators and syntax are never misclassified as comments:
-  - **C-style (`//` and `/* ... */`):** `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.go`, `.rs`, `.java`, `.kt`, `.cs`, `.c`, `.cpp`, `.h`, `.hpp`, `.swift`, `.dart`, `.scala` — guarantees JS/TS private fields (`#token`) and Rust attributes (`#[derive(...)]`) are treated as code, never comments.
-  - **Hash-style (`#` and Python docstrings):** `.py`, `.pyi`, `.rb`, `.sh`, `.bash`, `.zsh`, `.yml`, `.yaml`, `.toml` — guarantees Python floor division (`a // b`) is treated as code, never a comment.
-  - **Both (`//`, `/* ... */`, and `#`):** `.php`.
-- While scanning, `lexer.ts` masks string literals (single/double/template/raw/Python triple-quoted strings with escape handling) and comments out of `codeLines`, **and** emits structured `commentTokens: TokenSpan[]` and `stringTokens: TokenSpan[]` (each with 1-based `line`, `col`, and raw `text`). This lets `anti-cheating/*` match comment directives (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `# type: ignore`, `# noqa`, `// TODO: implement`) strictly inside real comments and inspect `throw new Error("TODO...")` messages inside real string literals without false positives.
-- **`src/scanner/blocks.ts`** extracts structural blocks from tokenized lines using brace-depth tracking (C-style languages) and indentation tracking (Python): `catch`/`except` blocks (statements, comments, fallback returns) and function/class headers (for `@abstractmethod`/`ABC`/`Protocol` and empty `TODO`-only stub detection).
+- **`src/scanner/lexer.ts`** uses a **stack-based state machine** (never flat boolean flags) with extension-aware syntax rules so language-specific literals, operators, and nested interpolations never corrupt tokenization or brace tracking:
+  - **Extension-aware comment syntax:**
+    - **C-style (`//` and `/* ... */`):** `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.go`, `.rs`, `.java`, `.kt`, `.cs`, `.c`, `.cpp`, `.h`, `.hpp`, `.swift`, `.dart`, `.scala` — guarantees JS/TS private fields (`#token`) and Rust attributes (`#[derive(...)]`) are treated as code, never comments.
+    - **Hash-style (`#` and Python docstrings):** `.py`, `.pyi`, `.rb`, `.sh`, `.bash`, `.zsh`, `.yml`, `.yaml`, `.toml` — guarantees Python floor division (`a // b`) is treated as code, never a comment.
+    - **Both (`//`, `/* ... */`, and `#`):** `.php`.
+  - **JS/TS template literals (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`):** Maintain a mode stack (`template` <-> `expr` with per-frame `braceDepth`) so `${ { a: 1 } }` and nested templates (`` `outer ${`inner ${x}`}` ``) close each interpolation at the exact matching `}` without corrupting outer brace depth.
+  - **JS/TS regex literals:** Use a previous-significant-token heuristic—treating `/` as a regex literal start after start-of-file, operators/delimiters (`(`, `[`, `{`, `,`, `;`, `:`, `=`, `!`, `?`, `&`, `|`, `^`, `~`, `+`, `-`, `*`, `%`, `<`, `>`), or value-expecting keywords (`return`, `throw`, `case`, `in`, `of`, `typeof`, `void`, `delete`, `await`, `yield`, `new`, `else`, `do`)—while honoring `\.` escapes and `[...]` character classes (e.g., `/https?:\/\//`, `/[}]/`), and bailing out safely back to code at an unescaped newline.
+  - **Go raw strings (`.go`):** Backtick strings (`` `...` ``) have zero escape handling (`\` is literal, so `` `\` `` closes immediately) and no `${...}` interpolation.
+  - **Rust raw strings & lifetimes (`.rs`):** Handle `r"..."` and `r#"..."#` (matching exact `#` delimiter counts, no escape handling) and distinguish lifetime annotations (`'a`, `'static`) from character literals (`'a'`, `'\n'`).
+  - **C# verbatim strings (`.cs`):** Handle `@"..."` where doubled `""` escapes a quote and `\` is literal.
+  - **Structured token emission:** Masks string literals, regex literals, and comments out of `codeLines`, **and** emits structured `commentTokens: TokenSpan[]` and `stringTokens: TokenSpan[]` (each with 1-based `line`, `col`, and raw `text`). This lets `anti-cheating/*` match comment directives (`@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `# type: ignore`, `# noqa`, `// TODO: implement`) strictly inside real comments and inspect `throw new Error("TODO...")` messages inside real string literals without false positives.
+- **`src/scanner/blocks.ts`** extracts structural blocks from tokenized lines using brace-depth tracking (C-style languages) and indentation tracking (Python): `catch`/`except` blocks (statements, comments, fallback returns) and function/class headers (for `@abstractmethod`/`ABC`/`Protocol` and empty `TODO`-only stub detection). **Brace-desync fail-open guard:** If net brace depth ever drops below `0` or ends non-zero at EOF, `blocks.ts` sets `braceDesynced: true` on `ScannedFile` and fails open by skipping brace-dependent block rules (`silent-errors/empty-catch`, `silent-errors/swallowed-error`, and empty-body `anti-cheating/unimplemented-stub`) for that file.
 - Both modules output a clean normalized `ScannedFile`:
 
 ```ts
@@ -531,21 +538,22 @@ export interface ScannedFile {
   filePath: string;
   syntaxFamily: "brace" | "python" | "generic";
   lines: string[];
-  codeLines: string[];            // Same line indices as `lines`, with strings & comments masked out
+  codeLines: string[];            // Same line indices as `lines`, with strings, regexes & comments masked out
   commentTokens: TokenSpan[];     // Real comments (for @ts-ignore, eslint-disable, # type: ignore, # noqa, TODO stubs)
   stringTokens: TokenSpan[];      // Real string literals (for throw new Error("TODO..." / "Not implemented..."))
   commentOnlyLines: Set<number>;  // 1-based line numbers containing only non-doc inline comments
   docCommentLines: Set<number>;   // 1-based line numbers inside JSDoc / TSDoc / Python docstrings
+  braceDesynced: boolean;         // True if net brace depth dropped < 0 or ended != 0 at EOF (fails open on block rules)
   catchBlocks: CatchBlock[];      // startLine, endLine, bodyCodeLines, hasLogOrRethrow, bareFallbackReturn
   functionBlocks: FunctionBlock[];// startLine, endLine, name, bodyCodeLines, isAbstractOrProtocol
 }
 ```
 
-- Because rules operate on `ScannedFile`, **all 8 deterministic v1.0 scanner rules work across every major language automatically** in `<50ms`, while semantic guardrails run proactively in Layer 1 (`rules/AGENTS.md`).
+- Because rules operate on `ScannedFile`, **all 9 deterministic v1.0 scanner rules work across every major language automatically** in `<50ms`, while semantic guardrails run proactively in Layer 1 (`rules/AGENTS.md`).
 
 #### 3. Exact v1.0 Rule Catalog
 
-##### A. Local Deterministic Scanner Rules (8 v1.0 Rules — `dist/gardener.mjs`)
+##### A. Local Deterministic Scanner Rules (9 v1.0 Rules — `dist/gardener.mjs`)
 
 Every scanner rule only emits findings on **lines/blocks intersecting the changed line ranges**.
 
@@ -556,7 +564,8 @@ Every scanner rule only emits findings on **lines/blocks intersecting the change
 | `diff-bloat/stray-debugger` | Diff Bloat | **`error`** | Newly-added `debugger` statement (TS/JS) or `breakpoint()` / `pdb.set_trace()` call (Python) in executable `codeLines`. | Lexer strips comments and string literals; always flags active debugger breakpoints in changed lines. |
 | `diff-bloat/stray-debug-log` | Diff Bloat | **`warn`** | Newly-added `console.log`, `console.debug` (TS/JS) or `print(` (Python) in executable `codeLines`. | Automatically disabled in test files (`*.test.*`, `*.spec.*`, `tests/**`), CLI entrypoints (`cli.*`, `bin/**`, `scripts/**`), and allows `console.error`/`console.warn`. |
 | `diff-bloat/excessive-comment-churn` | Diff Bloat | **`warn`** | A newly-added code hunk with `>= 12` added lines where `> 60%` of added lines are inline comments (classic AI "narrating every line" bloat). | Excludes JSDoc/TSDoc (`/** ... */`), Python module/function docstrings (`"""..."""`), license headers, and Markdown/docs files. |
-| `anti-cheating/safety-suppression` | AI Anti-Cheating | **`error`** | Newly-added type/lint bypasses in changed lines: `as any` in `codeLines`, plus `@ts-ignore`, `@ts-expect-error` (without a trailing explanation comment), `eslint-disable`, `# type: ignore` (without specific error code/comment), and `# noqa` (bare) matched strictly inside `commentTokens`. | Allows `@ts-expect-error <reason>` with a trailing explanation (especially in test files), allows `# type: ignore[code]` with a specific error code or justification, and never fires on directives quoted inside `stringTokens`. |
+| `anti-cheating/safety-suppression` | AI Anti-Cheating | **`error`** | Newly-added comment-based type/lint bypasses matched strictly inside `commentTokens` on changed lines: `@ts-ignore`, `@ts-expect-error` (without a trailing explanation comment), `eslint-disable`, `# type: ignore` (without specific error code/comment), and `# noqa` (bare). | Allows `@ts-expect-error <reason>` with a trailing explanation (especially in test files), allows `# type: ignore[code]` with a specific error code or justification, and never fires on directives quoted inside `stringTokens`. |
+| `anti-cheating/unsafe-type-cast` | AI Anti-Cheating | **`warn`** | Newly-added `as any` casts in executable `codeLines` (`.ts`/`.tsx`). | Automatically skipped in test and mock files (`*.test.*`, `*.spec.*`, `tests/**`, `**/__mocks__/**`) and ignored inside comments and `stringTokens`. |
 | `anti-cheating/skipped-test` | AI Anti-Cheating | **`error`** | Newly-added skipped tests in changed lines (`codeLines`): `it.skip(`, `test.skip(`, `describe.skip(`, `xit(`, `xdescribe(`, `@pytest.mark.skip`, `@unittest.skip`. | Ignores conditional skips with an explicit runtime predicate (e.g., `@pytest.mark.skipif(...)` or `it.skipIf(...)`) and occurrences inside `stringTokens` or comments. |
 | `anti-cheating/unimplemented-stub` | AI Anti-Cheating | **`error`** | Newly-added placeholder stubs in changed lines: `throw new Error(...)` paired with `"TODO..."` / `"Not implemented..."` in `stringTokens`, `raise NotImplementedError` in `codeLines`, or bare `// TODO: implement` in `commentTokens` inside an otherwise empty function body. | Allows `raise NotImplementedError` inside `@abstractmethod`, `ABC`, or `Protocol` classes/interfaces, and ignores normal `TODO` comments inside non-empty implemented functions. |
 
@@ -604,6 +613,7 @@ These concerns require cross-file or semantic judgment and are steered proactive
     "diff-bloat/stray-debug-log": "warn",
     "diff-bloat/excessive-comment-churn": "warn",
     "anti-cheating/safety-suppression": "error",
+    "anti-cheating/unsafe-type-cast": "warn",
     "anti-cheating/skipped-test": "error",
     "anti-cheating/unimplemented-stub": "error"
   }
@@ -684,7 +694,7 @@ Hooks execute synchronously in Antigravity's agent loop. Slow or brittle hooks d
 | :--- | :--- | :--- |
 | Workspace is not a Git repository | Skip diff analysis silently. | `0` -> `{}` |
 | `git` binary missing from `PATH` | Log one-line hint to `stderr`, skip check. | `0` -> `{}` |
-| Syntax error in partially-edited user file | Comment/string-aware lexer scans unbalanced syntax gracefully; skips ambiguous block matches rather than emitting false positives. | `0` -> valid JSON |
+| Syntax error or unbalanced braces in user file | Stack-based lexer handles partial syntax safely; if `blocks.ts` detects `braceDesynced: true` (negative or non-zero EOF brace balance), it fails open by skipping brace-dependent block rules (`empty-catch`, `swallowed-error`, empty-body `unimplemented-stub`) for that file. | `0` -> valid JSON |
 | Corrupt `.gardener.json` | Log warning to `stderr`, fall back to built-in defaults. | `0` -> valid JSON |
 | Unhandled exception or file I/O failure | Top-level `try/catch` logs diagnostic to `stderr` and fails open—**never traps the agent or user**. | `0` -> `{}` |
 | Massive diff (`> maxChangedFiles`) | Log skip note to `stderr`, allow stop. | `0` -> `{}` |
@@ -721,8 +731,8 @@ Hooks execute synchronously in Antigravity's agent loop. Slow or brittle hooks d
 
 #### Phase 2 — Git Diff Engine, Zero-WASM Scanner, Core Rules & Stop Hook
 - Implement `src/git/` (staged + unstaged + untracked + full `diffHash` covering untracked files + filters + Windows path normalization).
-- Implement `src/scanner/` (`lexer.ts` extension-aware comment/string tokenizer exposing `codeLines`, `commentTokens` & `stringTokens` + `blocks.ts` brace/Python-indent block extractor).
-- Implement all 8 deterministic scanner rules across `silent-errors.ts`, `diff-bloat.ts`, and `anti-cheating.ts`.
+- Implement `src/scanner/` (`lexer.ts` stack-based state machine handling extension-aware comments, JS/TS regex literals + nested template literals, Go/Rust/C# raw strings + Rust lifetimes, exposing `codeLines`, `commentTokens` & `stringTokens`; plus `blocks.ts` brace/Python-indent block extractor with the `braceDesynced` fail-open guard).
+- Implement all 9 deterministic scanner rules across `silent-errors.ts`, `diff-bloat.ts`, and `anti-cheating.ts`.
 - Implement `src/hooks/stop.ts` with `terminationReason`/`fullyIdle` gate, Turn Activity / Dirty-Tree Guard (`transcriptPath` + pre-turn `diffHash`), turn-scoped `stop-state.json` retry & diff-hash loop guard (`turnKey` = `conversationId` + user-message count / `lastUserInput` hash, with `continuationActive` secondary fast-path), and `src/report/formatter.ts`.
 - **Exit Criteria:** All unit + fixture tests pass; `Stop` hook blocks seeded bugs/issues in a temp git repo and completes in `<50ms`.
 
@@ -754,13 +764,19 @@ Hooks execute synchronously in Antigravity's agent loop. Slow or brittle hooks d
    ```
 2. **Unit Tests (`tests/unit/` via Vitest):**
    - `diff-parser.test.ts`: hunk line-range math, renamed files, untracked files, `diffHash` changes when untracked files are added/edited, Windows CRLF & backslash paths, unborn `HEAD`.
-   - `scanner.test.ts`: extension-aware comment lexing (confirming Python `a // b`, JS/TS `#privateField`, and Rust `#[derive(Debug)]` are kept as code rather than misclassified as comments), string masking (single/double/template/triple-quoted strings, escapes), `commentTokens`/`stringTokens` span extraction, and brace/Python-indent block extraction across TS, JS, Python, Go, and Rust.
-   - `rules/*.test.ts`: positive + negative (anti-false-positive) test fixtures for all 8 deterministic scanner rules across multiple languages (e.g., verify directives inside `stringTokens` never fire, `@ts-expect-error <reason>`, conditional skips, `NotImplementedError` on `@abstractmethod`/`ABC`, `console.error`, and test files are **not** falsely flagged).
+   - `scanner.test.ts`: extension-aware comment lexing (confirming Python `a // b`, JS/TS `#privateField`, and Rust `#[derive(Debug)]` are kept as code rather than misclassified as comments), `commentTokens`/`stringTokens` span extraction, brace/Python-indent block extraction, plus dedicated multi-language torture-test fixtures:
+     - **JS/TS regex literals** containing `//`, `}`, `'`, `"`, and `[...]` character classes (e.g., `/https?:\/\//`, `/[}]/`, and division vs regex disambiguation like `const x = a / b / c;`).
+     - **Nested JS/TS template literals** with object braces inside interpolations (e.g., `` `outer ${ { a: 1 } } ${`inner ${ { b: "}" } }`}` ``) inside and around `try/catch` blocks.
+     - **Go backtick raw strings** containing backslashes, quotes, and braces (`` `\` ``, `` `}` ``, `` `catch (e) {}` ``).
+     - **Rust raw strings & lifetimes** (`r#"}"#`, `r##"/* not a comment */"##`, and lifetime annotations like `fn foo<'a>(x: &'a str)` vs char literals `'a'`/`'\n'`), plus **C# verbatim strings** (`@"..."` with `""` quote escaping).
+     - **Brace-desync fail-open behavior:** unbalanced `{` or `}` sets `braceDesynced: true` and suppresses brace-dependent block findings (`empty-catch`, `swallowed-error`, empty-body `unimplemented-stub`) without throwing.
+   - `rules/*.test.ts`: positive + negative (anti-false-positive) test fixtures for all 9 deterministic scanner rules across multiple languages (e.g., verify directives inside `stringTokens` never fire, `@ts-expect-error <reason>`, conditional skips, `NotImplementedError` on `@abstractmethod`/`ABC`, `console.error`, test files are **not** falsely flagged, and `as any` emits a `warn` in production `.ts` files while being skipped completely in `*.test.ts` and `**/__mocks__/**` files).
    - `suppressions.test.ts`: `gardener-ignore-next-line` (single rule, multi-rule, with reason) and `gardener-ignore-file`.
    - `config-loader.test.ts`: defaults, rule overrides, invalid JSON fallback, unknown-key forward compatibility.
 3. **Hook & CLI Integration Tests (`tests/integration/`):**
    - `stop-hook.test.ts`:
      - Spawn `node ./dist/gardener.mjs --hook stop` against a temporary git repo with seeded bugs/issues -> assert exit code `0`, valid JSON stdout with `decision === "continue"`, and `<150ms` CI wall time (`<50ms` local).
+     - Seed only a `warn`-severity `as any` cast in a production `.ts` file -> assert `--hook stop` exits `0` with `{}` (does **not** block by default).
      - Seed a brand-new untracked file containing an empty `catch` -> assert `diffHash` is non-empty and `--hook stop` blocks cleanly on call 1 and allows on call 2.
      - Calling `--hook stop` twice in a row on the same turn & dirty diff with `"continuationActive": false` blocks on call 1 and returns `{}` on call 2 via `PLUGIN_DATA/stop-state.json`.
      - **Turn-scoped retry budget:** After blocking once on Turn 1 (`lastUserInput: "Task A"`), editing a file on Turn 2 (`lastUserInput: "Task B"`, new `turnKey`) receives a fresh retry budget and blocks on new errors instead of being permanently silenced.
