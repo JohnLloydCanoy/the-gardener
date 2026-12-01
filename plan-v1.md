@@ -2,7 +2,7 @@
 
 > **Status:** Approved v1.0 — Ready for Implementation  
 > **Target Platform:** Antigravity (`agy` CLI, Antigravity App, Antigravity IDE, IDE Extensions)  
-> **Repository:** `https://github.com/JohnLloydCanoy/gardener`  
+> **Repository:** `https://github.com/JohnLloydCanoy/the-gardener`  
 > **Runtime Requirement:** Node.js `>= 20` (verified on Node `v24.18.0`, Windows / macOS / Linux) + `git`
 
 ---
@@ -13,12 +13,12 @@
 
 | Field | Value | Notes |
 | :--- | :--- | :--- |
-| **Canonical Slug (`name`)** | `gardener` | Lowercase `kebab-case`, matches `^[a-z0-9]+(-[a-z0-9]+)*$`. Used as CLI identifier (`agy plugin enable gardener`), install folder (`~/.gemini/config/plugins/gardener`), and `config.json` key. |
+| **Canonical Slug (`name`)** | `the-gardener` | Lowercase `kebab-case`, matches `^[a-z0-9]+(-[a-z0-9]+)*$`. Used as CLI identifier (`agy plugin enable the-gardener`), install folder (`~/.gemini/config/plugins/the-gardener`), and `config.json` key. |
 | **Display Name (`displayName`)** | `The Gardener` | Clean brand title shown in Marketplace cards and plugin lists (no `"Plugin"` suffix, no `"Antigravity"`/`"Gemini"` prefix per Marketplace naming rules). |
 | **Tagline** | *Anchor codebase quality. Catch AI code issues and bugs before they ship.* | Short positioning statement for README & Marketplace. |
-| **Description (`description`)** | `The Gardener checks your git diff before an AI agent finishes a task, catching silent errors, safety bypasses, and debug bloat.` | 127 characters (within the 120–160 character Marketplace sweet spot); used in `plugin.json` and `README.md` (separate from the `rules/AGENTS.md` persona prompt). |
+| **Description (`description`)** | `Just like a gardener tending your backyard, The Gardener checks your git diff before AI finishes—catching silent errors, safety bypasses, and debug bloat.` | 154 characters (within the 120–160 character Marketplace sweet spot); used in `plugin.json` and `README.md` (separate from the `rules/AGENTS.md` persona prompt). |
 | **Version (`version`)** | `1.0.0` | SemVer `MAJOR.MINOR.PATCH`; kept in strict lockstep with `package.json`. |
-| **Repository (`repository`)** | `https://github.com/JohnLloydCanoy/gardener` | String URL (required string type per official plugin JSON schema). |
+| **Repository (`repository`)** | `https://github.com/JohnLloydCanoy/the-gardener` | String URL (required string type per official plugin JSON schema). |
 | **License (`license`)** | `MIT` | Standard permissive SPDX identifier. |
 | **Target Surfaces** | Antigravity CLI (`agy`), Antigravity App, Antigravity IDE, IDE Extensions | All surfaces share `~/.gemini/config/plugins/` and `hooks.json` / `rules/`. |
 
@@ -29,40 +29,47 @@ Validated against `https://antigravity.google/schemas/v1/plugin.json` (`addition
 ```json
 {
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-  "name": "gardener",
+  "name": "the-gardener",
   "displayName": "The Gardener",
   "version": "1.0.0",
-  "description": "The Gardener checks your git diff before an AI agent finishes a task, catching silent errors, safety bypasses, and debug bloat.",
+  "description": "Just like a gardener tending your backyard, The Gardener checks your git diff before AI finishes—catching silent errors, safety bypasses, and debug bloat.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "John Lloyd Canoy",
     "url": "https://github.com/JohnLloydCanoy"
   },
-  "homepage": "https://github.com/JohnLloydCanoy/gardener#readme",
-  "repository": "https://github.com/JohnLloydCanoy/gardener",
+  "homepage": "https://github.com/JohnLloydCanoy/the-gardener#readme",
+  "repository": "https://github.com/JohnLloydCanoy/the-gardener",
   "license": "MIT",
   "keywords": [
     "code-quality",
     "static-analysis",
     "diff-review",
-    "dead-code",
     "clean-code",
-    "refactoring"
+    "error-handling",
+    "guardrails"
   ]
 }
 ```
 
 ### What The Gardener Solves (5 Common AI Code Issues)
 
-AI coding agents optimize for *getting a task working*, often across multi-turn retries. Left unchecked, this leaves behind five predictable failure modes:
+AI coding agents optimize for *getting a task working*, often across multi-turn retries. The Gardener separates issues it **deterministically enforces** in the automatic `Stop` hook from subjective/cross-file issues it **proactively guides** via `rules/AGENTS.md`:
 
-| Issue Category | Concrete Examples | How The Gardener Defends Against It |
-| :--- | :--- | :--- |
-| **1. Dead Code** | Orphaned helper functions, unused variables, and leftover imports abandoned after retry loops. | Prevented proactively by always-on guardrails in `rules/AGENTS.md` so the agent trims leftover code before finishing. |
-| **2. Silent Errors** | Empty `catch (e) {}` / `except: pass` blocks, or catches silently returning `null`/`[]`/`false` without logging or rethrowing. | Rules enforce explicit error handling; `Stop` hook scanner deterministically blocks empty `catch`/`except` blocks and warns on silent fallback returns. |
-| **3. Over-Engineered Boilerplate** | Single-use non-exported interfaces/types and pass-through wrapper functions/classes that add indirection without value. | Prevented proactively by always-on minimalism guardrails in `rules/AGENTS.md` favoring direct, idiomatic code. |
-| **4. Bloated Diffs** | Oversized newly-added functions, stray `console.log`/`print()`/`debugger` statements, and chatty comment narration churn. | Rules keep functions focused; `Stop` hook scanner deterministically blocks stray `debugger`/`breakpoint()` calls and warns on debug logs and excessive comment churn. |
-| **5. AI Shortcuts & Safety Bypasses** | Comment-based type/lint suppressions (`@ts-ignore`, `eslint-disable`, bare `# type: ignore`/`# noqa`), skipped tests (`it.skip`, `@pytest.mark.skip`), placeholder stubs (`TODO`/`NotImplementedError`), and `as any` casts in production code. | Rules prohibit faking completion via suppressions or stubs; `Stop` hook scanner deterministically blocks comment-based safety bypasses, skipped tests, and unimplemented stubs, while warning on `as any` casts in production code. |
+#### Hard-Enforced by the `Stop` Hook (Automatic Scanner)
+
+| Issue Category | Enforcement | Concrete Examples | How The Gardener Handles It |
+| :--- | :--- | :--- | :--- |
+| **1. Silent Errors** | **Scanner (`error` / `warn`)** | Empty `catch (e) {}` / `except: pass` blocks, or catches silently returning bare defaults (`null`/`[]`/`false`) without logging or rethrowing. | Deterministically blocks empty `catch`/`except` blocks (`error`) and warns on silent fallback returns (`warn`). |
+| **2. Debug & Comment Bloat** | **Scanner (`error` / `warn`)** | Stray `debugger`/`breakpoint()` statements, leftover `console.log`/`print()` calls, and hunks with >60% chatty inline comment churn. | Deterministically blocks stray debugger breakpoints (`error`) and warns on debug logs and excessive comment churn (`warn`). |
+| **3. AI Shortcuts & Safety Bypasses** | **Scanner (`error` / `warn`)** | Comment-based bypasses (`@ts-ignore`, `eslint-disable`, bare `# type: ignore`/`# noqa`), skipped tests (`it.skip`, `@pytest.mark.skip`), placeholder stubs (`TODO`/`NotImplementedError`), and `as any` casts in production code. | Deterministically blocks comment-based safety bypasses, skipped tests, and unimplemented stubs (`error`), while warning on `as any` casts in production code (`warn`). |
+
+#### Soft-Guided by Always-On Rules (`rules/AGENTS.md`)
+
+| Issue Category | Enforcement | Concrete Examples | How The Gardener Handles It |
+| :--- | :--- | :--- | :--- |
+| **4. Dead Code** | **Rules only (`AGENTS.md`)** | Orphaned helper functions, unused variables, and leftover imports abandoned after retry loops. | Steered proactively via always-on instructions so the agent trims leftover code before finishing (not checked by the local v1.0 scanner). |
+| **5. Over-Engineered & Oversized Code** | **Rules only (`AGENTS.md`)** | Single-use non-exported interfaces/types, trivial pass-through wrapper functions, and overly long (>60-line) newly-added functions. | Steered proactively via minimalism guardrails favoring direct, focused, idiomatic code (not checked by the local v1.0 scanner). |
 
 ### Explicit Non-Goals (What The Gardener Does *Not* Replace)
 
@@ -80,7 +87,7 @@ The Gardener is an **AI-diff hygiene layer**, not a replacement for your existin
 > The following 5 architectural choices are locked in as the baseline for v1.0 implementation.
 
 1. **Distribution Layout — Repo Root as Plugin Root + Committed `dist/`**
-   - `agy plugin install https://github.com/JohnLloydCanoy/gardener` clones the repository directly into `~/.gemini/config/plugins/gardener` without running `npm install` or `npm run build`.
+   - `agy plugin install https://github.com/JohnLloydCanoy/the-gardener` clones the repository directly into `~/.gemini/config/plugins/the-gardener` without running `npm install` or `npm run build`.
    - **Decision:** Keep the repository root as `<plugin-root>` and commit the single compiled ~50 KB `dist/gardener.mjs` bundle on `main`, enforced by a CI freshness check (`git diff --exit-code dist/`).
 
 2. **v1.0 Zero-WASM Comment/String-Aware Scanner + Always-On Rules**
@@ -106,7 +113,7 @@ The Gardener is an **AI-diff hygiene layer**, not a replacement for your existin
 Legend: `[NEW]` create file | `[MODIFY]` update existing file | `[DELETE]` remove placeholder/typo
 
 ```text
-gardener/                                      # Repository root == <plugin-root>
+the-gardener/                                  # Repository root == <plugin-root>
 ├── plan-v1.md                         [KEEP]   # This technical blueprint
 ├── plugin.json                        [MODIFY] # Antigravity plugin manifest (replaces empty file)
 ├── hooks.json                         [NEW]    # Lifecycle hook: Stop only
@@ -190,9 +197,9 @@ Antigravity's plugin validator inspects the plugin root using the exact runtime 
 | :--- | :--- | :--- |
 | **`hook.json` or `hooks/hooks.json`** | Native plugins strictly load `<plugin-root>/hooks.json`. `hooks/hooks.json` emits a warning and is ignored; `hook.json` is silently ignored. | Delete `hook.json`; place hooks at `<plugin-root>/hooks.json`. |
 | **Root `AGENTS.md` or `GEMINI.md`** | Antigravity loads plugin rules **only** from `rules/`. A root `AGENTS.md` triggers a validation warning. | Put plugin rules in `rules/AGENTS.md` and contributor docs in `CONTRIBUTING.md`. |
-| **`repository` as object in `plugin.json`** | The official `$schema` defines `"repository": { "type": "string" }` with `additionalProperties: false`. Passing `{ "type": "git", "url": "..." }` fails schema validation. | Use plain HTTPS string `"https://github.com/JohnLloydCanoy/gardener"`. |
+| **`repository` as object in `plugin.json`** | The official `$schema` defines `"repository": { "type": "string" }` with `additionalProperties: false`. Passing `{ "type": "git", "url": "..." }` fails schema validation. | Use plain HTTPS string `"https://github.com/JohnLloydCanoy/the-gardener"`. |
 | **Missing/external `logo` path** | Marketplace requires a bundled local 1:1 square icon (`>=128x128px`, light/dark legible). External URLs or missing paths warn. | Bundle `assets/logo.svg` locally and reference `"logo": "assets/logo.svg"`. |
-| **Directory name vs `config.json` key** | Antigravity keys enable/disable state in `~/.gemini/config/config.json` by the plugin's **directory name** (e.g., `gardener`), not `displayName`. | Ensure your local dev clone folder is named `gardener` (not `the-gardener`) when using `agy plugin link .`, so `config.json` keys match. Installing via `agy plugin install` stages under `gardener`, and team manual installs must copy into `.agents/plugins/gardener/`. |
+| **Directory name vs `config.json` key** | Antigravity keys enable/disable state in `~/.gemini/config/config.json` by the plugin's **directory name** (e.g., `the-gardener`), not `displayName`. | Ensure your local dev clone folder is named `the-gardener` when using `agy plugin link .`, so `config.json` keys match. Installing via `agy plugin install` stages under `the-gardener`, and team manual installs must copy into `.agents/plugins/the-gardener/`. |
 
 ---
 
@@ -206,14 +213,14 @@ Antigravity's plugin validator inspects the plugin root using the exact runtime 
 
 ### Path A: Direct from GitHub (Primary v1.0 Channel)
 
-Install globally into `~/.gemini/config/plugins/gardener` from any terminal:
+Install globally into `~/.gemini/config/plugins/the-gardener` from any terminal:
 
 ```bash
-agy plugin install https://github.com/JohnLloydCanoy/gardener
+agy plugin install https://github.com/JohnLloydCanoy/the-gardener
 ```
 
 **Why this works with zero build step:**  
-When `agy plugin install <github-url>` runs, Antigravity clones and stages the repository into `~/.gemini/config/plugins/gardener` without running `npm install` or build scripts. Because The Gardener commits its single self-contained ~50 KB `dist/gardener.mjs` bundle directly in the repository (with zero `node_modules` imports or native/WASM binaries), the plugin works immediately after install on Windows, macOS, and Linux.
+When `agy plugin install <github-url>` runs, Antigravity clones and stages the repository into `~/.gemini/config/plugins/the-gardener` without running `npm install` or build scripts. Because The Gardener commits its single self-contained ~50 KB `dist/gardener.mjs` bundle directly in the repository (with zero `node_modules` imports or native/WASM binaries), the plugin works immediately after install on Windows, macOS, and Linux.
 
 ### Path B: Antigravity Marketplace (Post-v1.0 Partner Submission)
 
@@ -221,16 +228,16 @@ Once v1.0 is stable and validated via `agy plugin validate --strict .`, submit t
 
 - **CLI (shell):**
   ```bash
-  agy plugin install gardener@antigravity-plugins-partners
+  agy plugin install the-gardener@antigravity-plugins-partners
   ```
 - **CLI (interactive session):**
   ```text
-  /plugin install gardener@antigravity-plugins-partners
+  /plugin install the-gardener@antigravity-plugins-partners
   ```
 - **Antigravity App:** Open **Customizations > Marketplace**, search **The Gardener**, and click **Add** (automatically syncs to the CLI's **Installed** tab).
 - **One-click Deep Link (for README / docs):**
   ```text
-  antigravity://customizations/marketplaces/antigravity-plugins-partners/plugins/gardener
+  antigravity://customizations/marketplaces/antigravity-plugins-partners/plugins/the-gardener
   ```
 
 ### Path C: Team / Project-Scoped Install (Shared via Git)
@@ -238,21 +245,21 @@ Once v1.0 is stable and validated via `agy plugin validate --strict .`, submit t
 Teams can enforce The Gardener automatically for every developer who clones their project without requiring global setup:
 
 **Option C1 — Vendored inside `.agents/plugins/`:**
-1. Copy or submodule the repository into `.agents/plugins/gardener/` (folder name **must** be `gardener` so `config.json` overrides align consistently):
+1. Copy or submodule the repository into `.agents/plugins/the-gardener/` (folder name **must** be `the-gardener` so `config.json` overrides align consistently):
    ```bash
-   git submodule add https://github.com/JohnLloydCanoy/gardener.git .agents/plugins/gardener
+   git submodule add https://github.com/JohnLloydCanoy/the-gardener.git .agents/plugins/the-gardener
    ```
-2. Commit `.gitmodules` and `.agents/plugins/gardener`. Antigravity automatically discovers `.agents/plugins/gardener/` for any session inside the repo.
+2. Commit `.gitmodules` and `.agents/plugins/the-gardener`. Antigravity automatically discovers `.agents/plugins/the-gardener/` for any session inside the repo.
 
 **Option C2 — Registered via `.agents/plugins.json`:**  
-If your team keeps shared tooling under a custom directory (e.g., `tools/antigravity-plugins/gardener/`), commit `.agents/plugins.json`:
+If your team keeps shared tooling under a custom directory (e.g., `tools/antigravity-plugins/the-gardener/`), commit `.agents/plugins.json`:
 
 ```json
 {
   "entries": [
     {
       "path": "tools/antigravity-plugins",
-      "include_only": ["gardener"]
+      "include_only": ["the-gardener"]
     }
   ]
 }
@@ -261,8 +268,8 @@ If your team keeps shared tooling under a custom directory (e.g., `tools/antigra
 ### Path D: Local Development / Contributor Install
 
 ```bash
-git clone https://github.com/JohnLloydCanoy/gardener.git
-cd gardener
+git clone https://github.com/JohnLloydCanoy/the-gardener.git
+cd the-gardener
 npm install
 npm run build
 agy plugin validate --strict .
@@ -282,11 +289,11 @@ agy plugin list
 agy plugin list --json
 
 # Temporarily pause or resume The Gardener (updates ~/.gemini/config/config.json)
-agy plugin disable gardener
-agy plugin enable gardener
+agy plugin disable the-gardener
+agy plugin enable the-gardener
 
 # Uninstall cleanly
-agy plugin uninstall gardener
+agy plugin uninstall the-gardener
 ```
 
 *(Users can also toggle or uninstall inside an interactive CLI session via `/plugin`, or in the Antigravity App under **Customizations > Installed**.)*
@@ -367,7 +374,7 @@ Apply these constraints to every code edit:
 
 ```json
 {
-  "gardener": {
+  "the-gardener": {
     "enabled": true,
     "Stop": [
       {
@@ -392,7 +399,7 @@ Apply these constraints to every code edit:
    - The **user's project workspace** is passed inside the `stdin` camelCase JSON payload as `input.cwd` (fallback: `input.workspacePaths?.[0]`).
    - All `git` commands and `.gardener.json` lookups MUST target `input.cwd`, **never** `process.cwd()`.
 4. **`PLUGIN_DATA` Availability:**
-   - Exported automatically by Antigravity for installed plugins (`~/.gemini/config/plugins/gardener`).
+   - Exported automatically by Antigravity for installed plugins (`~/.gemini/config/plugins/the-gardener`).
    - May be `undefined` when loaded directly from `.agents/plugins/` or local test harnesses. Code MUST fall back cleanly to `path.join(os.tmpdir(), "agy-gardener-cache")` (or disable persistence gracefully) if `process.env.PLUGIN_DATA` is unset.
 
 #### `Stop` Hook Stdin/Stdout Contract & Infinite-Loop Prevention
@@ -656,9 +663,9 @@ Summary: 2 errors, 2 warnings
 
 | User Channel | How Updates Happen | User Action Required | Preserves `config.json` & User Prefs? |
 | :--- | :--- | :--- | :--- |
-| **1. GitHub Direct Install (v1.0 Launch)** | Re-installing pulls the latest commit + prebuilt `dist/` from GitHub into `~/.gemini/config/plugins/gardener`. | Run:<br>`agy plugin install https://github.com/JohnLloydCanoy/gardener`<br>*(Note: verify during Phase 1 whether `install` overwrites in-place; if `agy` rejects duplicate installs, use `agy plugin uninstall gardener && agy plugin install https://github.com/JohnLloydCanoy/gardener` and document that exact command everywhere.)* | **Yes** — Antigravity stores enable/disable state in `~/.gemini/config/config.json`, never inside the plugin folder. |
-| **2. Antigravity Marketplace (Post-v1.0 Partner Listing)** | Antigravity detects bumped `version` in `plugin.json` and automatically syncs updates between the Antigravity App and Antigravity CLI, replacing the read-only `~/.gemini/config/plugins/gardener` folder. | **Zero manual steps** (automatic background sync on version bump). | **Yes** — `config.json` and `$PLUGIN_DATA` persist across upgrades. |
-| **3. Team / Project-Scoped (`.agents/plugins/gardener`)** | Standard repository VCS workflow. | Maintainer runs `git submodule update --remote .agents/plugins/gardener` (or updates the vendored folder from a tagged commit) and pushes; teammates get updates via `git pull`. | **Yes** — team config lives in `.gardener.json` and `config.json`. |
+| **1. GitHub Direct Install (v1.0 Launch)** | Re-installing pulls the latest commit + prebuilt `dist/` from GitHub into `~/.gemini/config/plugins/the-gardener`. | Run:<br>`agy plugin install https://github.com/JohnLloydCanoy/the-gardener`<br>*(Note: verify during Phase 1 whether `install` overwrites in-place; if `agy` rejects duplicate installs, use `agy plugin uninstall the-gardener && agy plugin install https://github.com/JohnLloydCanoy/the-gardener` and document that exact command everywhere.)* | **Yes** — Antigravity stores enable/disable state in `~/.gemini/config/config.json`, never inside the plugin folder. |
+| **2. Antigravity Marketplace (Post-v1.0 Partner Listing)** | Antigravity detects bumped `version` in `plugin.json` and automatically syncs updates between the Antigravity App and Antigravity CLI, replacing the read-only `~/.gemini/config/plugins/the-gardener` folder. | **Zero manual steps** (automatic background sync on version bump). | **Yes** — `config.json` and `$PLUGIN_DATA` persist across upgrades. |
+| **3. Team / Project-Scoped (`.agents/plugins/the-gardener`)** | Standard repository VCS workflow. | Maintainer runs `git submodule update --remote .agents/plugins/the-gardener` (or updates the vendored folder from a tagged commit) and pushes; teammates get updates via `git pull`. | **Yes** — team config lives in `.gardener.json` and `config.json`. |
 | **4. Local Contributor Clone** | Local rebuild in linked repo. | `git pull && npm install && npm run build` *(linked installs pick up rebuilt `dist/` automatically without reinstalling)* | **Yes** |
 
 ### Zero-Breakage Upgrade & Migration Guarantees
@@ -744,7 +751,7 @@ Hooks execute synchronously in Antigravity's agent loop. Slow or brittle hooks d
 #### Phase 4 — Docs, CI & `v1.0.0` Release
 - Finalize `README.md`, `how-to-use.md`, and `CHANGELOG.md` (with verified install/update commands).
 - Add `.github/workflows/ci.yml`.
-- End-to-end live verification inside an `agy` session, create plain GitHub tag release `v1.0.0` with `CHANGELOG.md` notes, and verify fresh install via `agy plugin install https://github.com/JohnLloydCanoy/gardener`.
+- End-to-end live verification inside an `agy` session, create plain GitHub tag release `v1.0.0` with `CHANGELOG.md` notes, and verify fresh install via `agy plugin install https://github.com/JohnLloydCanoy/the-gardener`.
 
 #### Post-v1.0 Backlog (`v1.1+` & `v2.0`)
 - **v1.1:** Submit to **Antigravity Marketplace** (`antigravity-plugins-partners`); add optional repo-linter passthrough (`biome` / `eslint` / `ruff` filtered to changed lines); add an optional single `/gardener` slash command (only if users request manual in-chat diff checks); add optional lazy update notifier inside the standalone `check` CLI; add a config-init helper to scaffold `.gardener.json` and publish `schemas/gardener.schema.json`; add automated `.zip` release packaging (`.github/workflows/release.yml`).
@@ -790,8 +797,8 @@ Hooks execute synchronously in Antigravity's agent loop. Slow or brittle hooks d
 
 ### Manual End-to-End Verification Checklist (Live `agy` Session)
 
-- [ ] Link locally via `agy plugin link .` (from a folder named `gardener`) and verify `agy plugin list --json` shows `gardener` enabled with `rules/AGENTS.md` and `hooks.json` (and zero skills).
+- [ ] Link locally via `agy plugin link .` (from a folder named `the-gardener`) and verify `agy plugin list --json` shows `the-gardener` enabled with `rules/AGENTS.md` and `hooks.json` (and zero skills).
 - [ ] Start a new `agy` session in a sample TypeScript/Python git repo and ask the agent to write a helper containing an intentional empty `catch (e) {}` and `@ts-ignore` -> confirm the `Stop` hook intercepts once, injects the Check Report, and the agent fixes both issues cleanly without looping.
 - [ ] Run `node ./dist/gardener.mjs check --cwd <sample-repo>` standalone in a terminal (with and without `--ci` / `--format json`) and confirm accurate findings and exit codes.
-- [ ] Test `agy plugin disable gardener` -> confirm rules/hooks stop firing; run `agy plugin enable gardener` -> confirm reactivation.
-- [ ] Push to GitHub and test fresh install on a clean profile via `agy plugin install https://github.com/JohnLloydCanoy/gardener`.
+- [ ] Test `agy plugin disable the-gardener` -> confirm rules/hooks stop firing; run `agy plugin enable the-gardener` -> confirm reactivation.
+- [ ] Push to GitHub and test fresh install on a clean profile via `agy plugin install https://github.com/JohnLloydCanoy/the-gardener`.
