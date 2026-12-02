@@ -26,10 +26,10 @@ This plugin was originally built for personal use and workflow hygiene. You are 
 </p>
 
 <p align="center">
-  <img src="./assets/gardener/stats-highlights.svg" alt="100% of blocking errors caught vs 0% without gate, under 200ms scan latency with 0 npm dependencies and 74 of 74 tests passing" width="912" />
+  <img src="./assets/gardener/stats-highlights.svg" alt="100% of blocking errors caught vs 0% without gate, under 200ms scan latency with 0 npm dependencies and 71 of 71 tests passing" width="912" />
 </p>
 
-Two things the chart scopes explicitly: these numbers come from running `node ./dist/gardener.mjs` directly against the multi-language fixtures in [`tests/fixtures/`](./tests/fixtures) (`buggy.ts`, `buggy.py`, `buggy.go`, and `clean.ts` — 45 added lines) plus the [`74`-test Vitest suite](./tests) (`npm test`), **not** from a synthetic multi-task LLM token or cost study. All `9` deterministic defect cases (`2` silent errors, `4` safety bypasses, `3` debug bloat items) were caught (`7` blocking errors stopped by `--hook stop`, `2` warnings surfaced, `1` `gardener-ignore-next-line` respected), with `0` false positives on `clean.ts`.
+Two things the chart scopes explicitly: these numbers come from running `node ./dist/gardener.mjs` directly against the multi-language fixtures in [`tests/fixtures/`](./tests/fixtures) (`buggy.ts`, `buggy.py`, `buggy.go`, and `clean.ts` — 45 added lines) plus the [`71`-test Vitest suite](./tests) (`npm test`), **not** from a synthetic multi-task LLM token or cost study. All `9` deterministic defect cases (`2` silent errors, `4` safety bypasses, `3` debug bloat items) were caught (`7` blocking errors stopped by `--hook stop`, `2` warnings surfaced, `1` `gardener-ignore-next-line` respected), with `0` false positives on `clean.ts`.
 
 The goal was never to nag on every turn or add heavy tooling. Subjective architecture guidance (unused imports, single-use wrappers, `<= 60`-line functions) stays lightweight in [`rules/AGENTS.md`](./rules/AGENTS.md) (`2.2 KB`), while the `Stop` hook deterministically blocks real silent errors, safety bypasses, and debug leftovers in `<200ms` — and fails open on read-only Q&A, `/plan` artifact turns, and non-Git folders.
 
@@ -85,9 +85,6 @@ node ./dist/gardener.mjs check
 
 # Scan a target directory with JSON output and CI exit codes
 node ./dist/gardener.mjs check --cwd path/to/repo --format json --ci
-
-# Display the Neofetch-style terminal banner
-node ./dist/gardener.mjs banner
 ```
 
 Exit codes: `0` when clean (or warn-only unless `"blockOn": "warn"`), `1` when `--ci` finds blocking issues, and `2` on invalid CLI arguments.
