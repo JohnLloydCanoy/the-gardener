@@ -21,7 +21,8 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check-version": "node scripts/check-version-sync.mjs"
+    "check-version": "node scripts/check-version-sync.mjs",
+    "install-plugin": "node assets/terminal/setup.mjs"
   },
   "dependencies": {
     "zod": "^3.25.0"

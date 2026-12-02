@@ -74,6 +74,30 @@ const PATH_ARG_KEYS = [
 const READONLY_SHELL_RE =
   /^\s*(?:git\s+(?:status|diff|log|show|branch|rev-parse|ls-files)|ls|dir|pwd|cat|type|head|tail|rg|grep|find|where|which|echo|node\s+-v|npm\s+(?:test|run\s+typecheck)|npx\s+tsc\s+--noEmit|vitest|Get-ChildItem|Select-String|Get-Content)\b/i;
 
+const SHELL_MUTATION_OR_CHAIN_RE =
+  /[>|;&`\r\n]|\$\(|\b(?:Out-File|Set-Content|Add-Content|tee)\b/i;
+
+function unwrapStringArg(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (typeof parsed === "string") {
+        return parsed.trim();
+      }
+    } catch {
+      // Plain text happened to begin and end with quotes rather than being JSON-encoded.
+      return trimmed;
+    }
+  }
+  return trimmed;
+}
+
+function isReadOnlyShellCommand(rawCmd: string): boolean {
+  const cmd = unwrapStringArg(rawCmd);
+  return cmd.length > 0 && !SHELL_MUTATION_OR_CHAIN_RE.test(cmd) && READONLY_SHELL_RE.test(cmd);
+}
+
 function normalizeForContainment(p: string): string {
   const resolved = resolve(p);
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
@@ -236,9 +260,12 @@ export function inspectTranscriptForRepoEdits(
         let extractedPath: string | undefined;
         for (const key of PATH_ARG_KEYS) {
           const val = call.args[key];
-          if (typeof val === "string" && val.trim().length > 0) {
-            extractedPath = val.trim();
-            break;
+          if (typeof val === "string") {
+            const candidate = unwrapStringArg(val);
+            if (candidate.length > 0) {
+              extractedPath = candidate;
+              break;
+            }
           }
         }
         if (!extractedPath) {
@@ -255,7 +282,7 @@ export function inspectTranscriptForRepoEdits(
         }
       } else if (SHELL_TOOL_NAMES.has(toolName)) {
         const cmd = call.args["CommandLine"] ?? call.args["command"] ?? call.args["cmd"];
-        if (typeof cmd !== "string" || !READONLY_SHELL_RE.test(cmd)) {
+        if (typeof cmd !== "string" || !isReadOnlyShellCommand(cmd)) {
           maybeMutatedViaShell = true;
         }
       }
