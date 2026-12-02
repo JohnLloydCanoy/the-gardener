@@ -46,17 +46,6 @@ Install globally from GitHub (pre-bundled in `dist/gardener.mjs` — no build st
 agy plugin install https://github.com/JohnLloydCanoy/the-gardener
 ```
 
-Or run the one-time terminal installer (shows the full-color pixel banner + live progress bar while running `agy plugin install`):
-
-```bash
-# Install from GitHub with animated terminal banner
-node assets/terminal/setup.mjs
-
-# Or install/link from a local clone
-node assets/terminal/setup.mjs --local
-node assets/terminal/setup.mjs --link
-```
-
 ### Managing the Plugin
 
 ```bash
@@ -96,6 +85,9 @@ node ./dist/gardener.mjs check
 
 # Scan a target directory with JSON output and CI exit codes
 node ./dist/gardener.mjs check --cwd path/to/repo --format json --ci
+
+# Display the Neofetch-style terminal banner
+node ./dist/gardener.mjs banner
 ```
 
 Exit codes: `0` when clean (or warn-only unless `"blockOn": "warn"`), `1` when `--ci` finds blocking issues, and `2` on invalid CLI arguments.

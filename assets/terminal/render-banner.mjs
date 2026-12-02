@@ -1,14 +1,23 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import bonsaiSprite from "../gardener/bonsai-sprite.mjs";
 import gardenerSprite from "../gardener/gardener-sprite.mjs";
 
-const SCENE_BG = "#0C1B17";
-const BANNER_DATE = "December 1, 2026";
-const BANNER_QUOTE = [
-  '"Cut the AI bloat. Keep your code',
-  'lean, strictly typed, and clean."',
+const RESET = "\x1b[0m";
+const BOLD = "\x1b[1m";
+const OUTLINES = new Set(["#2A1A2E", "#151424"]);
+const SKIN_HEXES = new Set(["#FFCA9F", "#FFE7C8", "#FFFDF7", "#E69E73"]);
+const ASCII_RAMP = ".:-=+*#%@";
+const SWATCH_COLORS = [
+  "#0F6E5C",
+  "#18A88C",
+  "#34D399",
+  "#A7F3D0",
+  "#E8B84B",
+  "#FFF099",
+  "#F59E6C",
+  "#C94A5A",
 ];
 
 function parseHex(hex) {
@@ -20,19 +29,29 @@ function parseHex(hex) {
   ];
 }
 
-function ansiFg(hex) {
+function liftDarkColor(hex) {
   const [r, g, b] = parseHex(hex);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (lum >= 0.34) {
+    return [r, g, b];
+  }
+  const boost = 0.34 - lum;
+  return [
+    Math.min(255, Math.round(r + (255 - r) * boost * 0.72)),
+    Math.min(255, Math.round(g + (255 - g) * boost * 0.72)),
+    Math.min(255, Math.round(b + (255 - b) * boost * 0.72)),
+  ];
+}
+
+function ansiFg(hex) {
+  const [r, g, b] = liftDarkColor(hex);
   return `\x1b[38;2;${r};${g};${b}m`;
 }
 
-function ansiBg(hex) {
+function luminance(hex) {
   const [r, g, b] = parseHex(hex);
-  return `\x1b[48;2;${r};${g};${b}m`;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 }
-
-const RESET = "\x1b[0m";
-const BOLD = "\x1b[1m";
-const ITALIC = "\x1b[3m";
 
 function stampLayers(canvas, spec, ox, oy) {
   const visit = (layer) => {
@@ -65,20 +84,18 @@ function stampLayers(canvas, spec, ox, oy) {
 }
 
 function buildCompositeScene() {
-  const rawW = 116;
-  const rawH = 66;
-  const canvas = Array.from({ length: rawH }, () => Array(rawW).fill(null));
+  const canvas = Array.from({ length: 66 }, () => Array(116).fill(null));
   // Bonsai first, then gardener so silver shears overlap the left foliage pad cleanly.
   stampLayers(canvas, bonsaiSprite, 49, 2);
   stampLayers(canvas, gardenerSprite, 0, 0);
   return canvas;
 }
 
-function pickDominantColor(canvas, x0, y0, stepX, stepY) {
+function sampleAsciiCell(canvas, x0, y0, stepX, stepY) {
   const counts = new Map();
-  const outlines = new Set(["#2A1A2E", "#151424"]);
-  let fillTotal = 0;
-  let outlineTotal = 0;
+  let fillCount = 0;
+  let outlineCount = 0;
+  let hasSkin = false;
 
   for (let dy = 0; dy < stepY; dy++) {
     const row = canvas[y0 + dy];
@@ -90,168 +107,133 @@ function pickDominantColor(canvas, x0, y0, stepX, stepY) {
       if (!hex) {
         continue;
       }
-      if (outlines.has(hex)) {
-        outlineTotal += 1;
-      } else {
-        fillTotal += 1;
+      if (SKIN_HEXES.has(hex)) {
+        hasSkin = true;
       }
-      counts.set(hex, (counts.get(hex) ?? 0) + 1);
+      if (OUTLINES.has(hex)) {
+        outlineCount += 1;
+      } else {
+        fillCount += 1;
+        counts.set(hex, (counts.get(hex) ?? 0) + 1);
+      }
     }
   }
 
-  if (fillTotal === 0 && outlineTotal === 0) {
-    return SCENE_BG;
+  const total = fillCount + outlineCount;
+  if (total === 0) {
+    return { ch: " ", hex: null };
+  }
+  if (fillCount === 0) {
+    // Keep thin outer silhouettes subtle on dark terminals without muddy blocks.
+    return outlineCount >= 2 ? { ch: ".", hex: "#52606D" } : { ch: " ", hex: null };
   }
 
-  let bestHex = SCENE_BG;
-  let bestScore = -1;
-  const hasSkin = counts.has("#FFCA9F") || counts.has("#FFE7C8") || counts.has("#FFFDF7");
+  let bestHex = "#34D399";
+  let bestCount = -1;
   for (const [hex, count] of counts) {
-    const isOutline = outlines.has(hex);
-    // Preserve dark eyes on skin and keep vibrant fills crisp over outer outlines.
-    const score = isOutline
-      ? hasSkin
-        ? count * 1.45
-        : fillTotal >= 2
-          ? count * 0.6
-          : count * 1.1
-      : count * 1.25;
-    if (score > bestScore) {
-      bestScore = score;
+    if (count > bestCount) {
+      bestCount = count;
       bestHex = hex;
     }
   }
-  return bestHex;
+
+  // Highlight chibi eyes when dark pupils sit inside skin pixels.
+  if (hasSkin && outlineCount >= 2 && bestCount <= outlineCount) {
+    return { ch: "@", hex: "#E2E8F0" };
+  }
+
+  const density = Math.min(1, fillCount / (stepX * stepY));
+  const lum = luminance(bestHex);
+  const weight = Math.min(0.999, Math.max(0.08, lum * 0.65 + density * 0.35));
+  const ch = ASCII_RAMP[Math.floor(weight * ASCII_RAMP.length)];
+  return { ch, hex: bestHex };
 }
 
-function downsampleScene(canvas, crop, stepX, stepY) {
-  const rows = [];
+function buildAsciiArtGrid() {
+  const canvas = buildCompositeScene();
+  const crop = { x0: 12, y0: 4, x1: 106, y1: 60 };
+  const stepX = 2;
+  const stepY = 4;
+  const grid = [];
+
   for (let y = crop.y0; y < crop.y1; y += stepY) {
     const row = [];
     for (let x = crop.x0; x < crop.x1; x += stepX) {
-      row.push(pickDominantColor(canvas, x, y, stepX, stepY));
+      row.push(sampleAsciiCell(canvas, x, y, stepX, stepY));
     }
-    rows.push(row);
+    grid.push(row);
   }
-  return rows;
+  return grid;
 }
 
-function renderHalfBlockRows(pixels) {
-  const lines = [];
-  for (let y = 0; y < pixels.length; y += 2) {
-    const topRow = pixels[y];
-    const botRow = pixels[y + 1] ?? Array(topRow.length).fill(SCENE_BG);
-    let line = "";
-    let prevFg = "";
-    let prevBg = "";
-
-    for (let x = 0; x < topRow.length; x++) {
-      const fg = topRow[x];
-      const bg = botRow[x];
-      if (fg !== prevFg) {
-        line += ansiFg(fg);
-        prevFg = fg;
+function formatArtRow(row, color) {
+  if (!color) {
+    return row.map((c) => c.ch).join("");
+  }
+  let out = "";
+  let prevHex = null;
+  for (const cell of row) {
+    if (!cell.hex) {
+      if (prevHex !== null) {
+        out += RESET;
+        prevHex = null;
       }
-      if (bg !== prevBg) {
-        line += ansiBg(bg);
-        prevBg = bg;
-      }
-      line += "▀";
+      out += cell.ch;
+      continue;
     }
-    lines.push(`${line}${RESET}`);
+    if (cell.hex !== prevHex) {
+      out += ansiFg(cell.hex);
+      prevHex = cell.hex;
+    }
+    out += cell.ch;
   }
-  return lines;
+  return prevHex !== null ? `${out}${RESET}` : out;
 }
 
-function padRightVisible(text, visibleLen, width) {
-  return text + " ".repeat(Math.max(0, width - visibleLen));
-}
-
-export function renderTrueColorBanner(version) {
-  const canvas = buildCompositeScene();
-  const pixels = downsampleScene(canvas, { x0: 10, y0: 4, x1: 108, y1: 60 }, 2, 2);
-  const artRows = renderHalfBlockRows(pixels); // 49 cols x 14 rows
-  const artW = pixels[0].length;
-  const rightW = 37;
-  const innerW = artW + 3 + rightW;
-
-  const bg = ansiBg(SCENE_BG);
-  const border = ansiFg("#1F5E49");
-  const gemMint = ansiFg("#34D399");
-  const gemGold = ansiFg("#E8B84B");
-
-  const rightLines = [
-    { text: "", len: 0 },
-    {
-      text: `${BOLD}${ansiFg("#ECFDF5")}THE ${ansiFg("#6EE7B7")}GARDENER${RESET}${bg}`,
-      len: 12,
-    },
-    { text: `${ansiFg("#34D399")}version ${version}${RESET}${bg}`, len: 8 + version.length },
-    { text: `${ansiFg("#E8C97A")}${BANNER_DATE}${RESET}${bg}`, len: BANNER_DATE.length },
-    {
-      text: `${ansiFg("#34D399")}━━━━━━━━${ansiFg("#6EE7B7")}━━━━${ansiFg("#E8B84B")}━━━${RESET}${bg}`,
-      len: 15,
-    },
-    { text: "", len: 0 },
-    { text: `${ITALIC}${ansiFg("#D6E4DF")}${BANNER_QUOTE[0]}${RESET}${bg}`, len: BANNER_QUOTE[0].length },
-    { text: `${ITALIC}${ansiFg("#D6E4DF")}${BANNER_QUOTE[1]}${RESET}${bg}`, len: BANNER_QUOTE[1].length },
+function buildInfoLines(version, color) {
+  const entries = [
+    ["Version", version],
+    ["Rules", "9 (7 error, 2 warn)"],
+    ["Hook", "Stop (git diff gate)"],
+    ["Latency", "<200ms (0 runtime deps)"],
+    ["Runtime", "Node >=20 · Git >=2.20"],
+    ["License", "MIT"],
+    ["Repo", "JohnLloydCanoy/the-gardener"],
   ];
 
-  const topOffset = Math.floor((artRows.length - rightLines.length) / 2);
-  const out = [];
-  out.push(
-    `${bg}${border}╭─${gemMint}▪${gemGold}▪${border}${"─".repeat(innerW - 4)}${gemGold}▪${gemMint}▪${border}─╮${RESET}`,
+  const header = color
+    ? `${BOLD}${ansiFg("#6EE7B7")}the-gardener${RESET}${ansiFg("#E8B84B")}@${BOLD}${ansiFg("#ECFDF5")}antigravity${RESET}`
+    : "the-gardener@antigravity";
+  const divider = color
+    ? `${ansiFg("#2DB88A")}------------------------${RESET}`
+    : "------------------------";
+  const kvLines = entries.map(([key, val]) =>
+    color
+      ? `${BOLD}${ansiFg("#34D399")}${key}:${RESET} ${ansiFg("#E2E8F0")}${val}${RESET}`
+      : `${key}: ${val}`,
   );
+  const swatches = color
+    ? SWATCH_COLORS.map((hex) => `${ansiFg(hex)}███`).join(" ") + RESET
+    : "### ### ### ### ### ### ### ###";
 
-  for (let i = 0; i < artRows.length; i++) {
-    const rightEntry = rightLines[i - topOffset] ?? { text: "", len: 0 };
-    const divChar = i === Math.floor(artRows.length / 2) ? `${gemGold}◆` : `${border}│`;
-    const paddedRight = padRightVisible(rightEntry.text, rightEntry.len, rightW);
-    out.push(
-      `${bg}${border}│${bg} ${artRows[i]}${bg} ${divChar}${bg} ${paddedRight} ${border}│${RESET}`,
-    );
-  }
-
-  out.push(`${bg}${border}╰─${gemMint}▪${border}${"─".repeat(innerW - 2)}${gemMint}▪${border}─╯${RESET}`);
-  return `${out.join("\n")}\n`;
+  return [header, divider, ...kvLines, "", swatches];
 }
 
-const MONOCHROME_ART = [
-  "      /\\             .~~~.  ",
-  "   __/══\\__        .(  ~  ).",
-  "  /________\\  \\/  ( ~   ~  )",
-  "    |  • •|   /\\   `~\\|/~~´ ",
-  "    |   ‿ |  /  \\     │     ",
-  "  ╭─┴─────┴─╯        _│_    ",
-  "  │  [██]  │       ╭─────╮  ",
-  "    │    │          \\___/   ",
-  "    ▀▀  ▀▀                  ",
-];
+export function renderNeofetchBanner(version, { color = true } = {}) {
+  const grid = buildAsciiArtGrid();
+  const infoLines = buildInfoLines(version, color);
+  const artWidth = grid[0]?.length ?? 0;
+  const totalRows = Math.max(grid.length, infoLines.length);
+  const infoOffset = Math.max(0, Math.floor((totalRows - infoLines.length) / 2));
+  const out = [];
 
-export function renderUnicodeBanner(version) {
-  const artW = MONOCHROME_ART[0].length;
-  const rightW = 35;
-  const innerW = artW + 3 + rightW;
-
-  const rightLines = [
-    "THE GARDENER",
-    `version ${version}`,
-    BANNER_DATE,
-    "━━━━━━━━━━━━━━━",
-    "",
-    BANNER_QUOTE[0],
-    BANNER_QUOTE[1],
-  ];
-  const topOffset = Math.max(0, Math.floor((MONOCHROME_ART.length - rightLines.length) / 2));
-
-  const lines = [`╭${"─".repeat(innerW + 2)}╮`];
-  for (let i = 0; i < MONOCHROME_ART.length; i++) {
-    const text = rightLines[i - topOffset] ?? "";
-    const div = i === Math.floor(MONOCHROME_ART.length / 2) ? "◆" : "│";
-    lines.push(`│ ${MONOCHROME_ART[i]} ${div} ${text.padEnd(rightW)} │`);
+  for (let i = 0; i < totalRows; i++) {
+    const art = grid[i] ? formatArtRow(grid[i], color) : " ".repeat(artWidth);
+    const info = infoLines[i - infoOffset] ?? "";
+    const line = info ? `  ${art}   ${info}` : `  ${art}`.trimEnd();
+    out.push(line);
   }
-  lines.push(`╰${"─".repeat(innerW + 2)}╯`);
-  return lines.join("\n");
+  return `${out.join("\n")}\n`;
 }
 
 function readPackageVersion(rootDir) {
@@ -262,13 +244,33 @@ function readPackageVersion(rootDir) {
   return pkg.version;
 }
 
+function syncCliBannerSource(rootDir, version) {
+  const colored = renderNeofetchBanner(version, { color: true });
+  const plain = renderNeofetchBanner(version, { color: false });
+  const target = resolve(rootDir, "src/report/banner.ts");
+  const content = [
+    "// Generated from assets/terminal/render-banner.mjs --sync (single source of truth).",
+    `const COLOR_TEMPLATE = ${JSON.stringify(colored)};`,
+    `const PLAIN_TEMPLATE = ${JSON.stringify(plain)};`,
+    "",
+    "export function renderGardenerBanner(version: string, color: boolean): string {",
+    "  const template = color ? COLOR_TEMPLATE : PLAIN_TEMPLATE;",
+    "  return template.replace(/(Version:(?:\\x1b\\[[0-9;]*m)*\\s+(?:\\x1b\\[[0-9;]*m)*)([^\\s\\x1b]+)/, `$1${version}`);",
+    "}",
+    "",
+  ].join("\n");
+  writeFileSync(target, content, "utf8");
+  process.stdout.write(`Synced ${target}\n`);
+}
+
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const version = readPackageVersion(rootDir);
-  if (process.argv.includes("--unicode")) {
-    process.stdout.write(`${renderUnicodeBanner(version)}\n`);
+  const plain = process.argv.includes("--plain") || Boolean(process.env["NO_COLOR"]);
+  if (process.argv.includes("--sync")) {
+    syncCliBannerSource(rootDir, version);
   } else {
-    process.stdout.write(renderTrueColorBanner(version));
+    process.stdout.write(renderNeofetchBanner(version, { color: !plain }));
   }
 }
