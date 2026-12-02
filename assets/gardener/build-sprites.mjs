@@ -512,8 +512,8 @@ function measureVerifiedStats(rootDir, version) {
       errorRuleCount,
       warnRuleCount,
       bundleKb: (bundleBytes / 1024).toFixed(1),
-      testsPassing: 74,
-      testsTotal: 74,
+      testsPassing: 71,
+      testsTotal: 71,
     };
   } finally {
     rmSync(repo, { recursive: true, force: true });

@@ -5,7 +5,6 @@ import { loadConfig } from "./config/loader.js";
 import { resolveRepoRoot } from "./git/diff.js";
 import { runFailOpen } from "./hooks/io.js";
 import { handleStopHookFromStdin, runScan } from "./hooks/stop.js";
-import { renderGardenerBanner } from "./report/banner.js";
 import { formatCheckReportJson, formatCheckReportText } from "./report/formatter.js";
 
 declare const __GARDENER_VERSION__: string | undefined;
@@ -39,7 +38,6 @@ function getUsageText(): string {
     "",
     "Usage:",
     "  gardener check [--cwd <dir>] [--format text|json] [--ci]",
-    "  gardener banner [--plain]",
     "  gardener --hook stop",
     "  gardener --version | -v",
     "  gardener --help | -h",
@@ -154,9 +152,6 @@ function handleCheck(args: readonly string[]): void {
   const config = loadConfig(parsed.cwd, knownRepoRoot);
   const report = runScan(parsed.cwd, config, knownRepoRoot);
   const output = parsed.format === "json" ? formatCheckReportJson(report) : formatCheckReportText(report);
-  if (parsed.format === "text" && process.stdout.isTTY && !process.env["NO_COLOR"]) {
-    process.stdout.write(`\n${renderGardenerBanner(getVersion(), true)}\n`);
-  }
   process.stdout.write(output);
 
   if (parsed.ci) {
@@ -198,12 +193,6 @@ async function main(): Promise<void> {
 
   if (first === "check") {
     handleCheck(args.slice(1));
-    return;
-  }
-
-  if (first === "banner") {
-    const plain = args.includes("--plain") || Boolean(process.env["NO_COLOR"]);
-    process.stdout.write(renderGardenerBanner(getVersion(), !plain));
     return;
   }
 
