@@ -303,6 +303,90 @@ describe("dist/gardener.mjs --hook stop integration", () => {
     expect((JSON.parse(editRes.stdout) as { decision?: string }).decision).toBe("continue");
   });
 
+  it("handles real Antigravity JSON-quoted transcript args and shell redirection/chaining", () => {
+    const repo = createSeededRepo();
+    const pluginData = createTempDir("gardener-data-");
+    const artifactDir = createTempDir("gardener-artifacts-");
+    const transcriptFile = join(artifactDir, "transcript.jsonl");
+
+    // Pre-existing uncommitted bug in repo.
+    writeFileSync(join(repo, "index.ts"), "export const ok = 1;\ndebugger;\n", "utf8");
+
+    const runWithTranscript = (
+      conversationId: string,
+      userText: string,
+      toolCall: { name: string; args: Record<string, string> },
+    ): { decision?: string } => {
+      writeFileSync(
+        transcriptFile,
+        [
+          JSON.stringify({ step_index: 0, source: "USER_EXPLICIT", type: "USER_INPUT", content: userText }),
+          JSON.stringify({
+            step_index: 1,
+            source: "MODEL",
+            type: "PLANNER_RESPONSE",
+            tool_calls: [toolCall],
+          }),
+        ].join("\n"),
+        "utf8",
+      );
+      const res = runStopHook(
+        {
+          conversationId,
+          hookEventName: "Stop",
+          cwd: repo,
+          transcriptPath: transcriptFile,
+          artifactDirectoryPath: artifactDir,
+          executionNum: 1,
+          terminationReason: "NO_TOOL_CALL",
+          fullyIdle: true,
+        },
+        pluginData,
+      );
+      expect(res.status).toBe(0);
+      return JSON.parse(res.stdout) as { decision?: string };
+    };
+
+    // 1. Read-only run_command with JSON-quoted CommandLine -> skips on dirty tree.
+    expect(
+      runWithTranscript("conv-agy-ro-shell", "Check status", {
+        name: "run_command",
+        args: { CommandLine: JSON.stringify("git status") },
+      }),
+    ).toEqual({});
+
+    // 2. Artifact-only write_file with JSON-quoted Path -> skips on dirty tree.
+    expect(
+      runWithTranscript("conv-agy-plan", "/plan refactor", {
+        name: "write_file",
+        args: { Path: JSON.stringify(join(artifactDir, "plan.md")) },
+      }),
+    ).toEqual({});
+
+    // 3. Shell redirection / chaining starting with a read-only command -> must block.
+    expect(
+      runWithTranscript("conv-agy-redir", "Write via echo", {
+        name: "run_command",
+        args: { CommandLine: JSON.stringify('echo "debugger;" > index.ts') },
+      }).decision,
+    ).toBe("continue");
+
+    expect(
+      runWithTranscript("conv-agy-chain", "Chain build", {
+        name: "run_command",
+        args: { CommandLine: JSON.stringify("git status && npm run build") },
+      }).decision,
+    ).toBe("continue");
+
+    // 4. Real repo write_file with JSON-quoted Path -> must block.
+    expect(
+      runWithTranscript("conv-agy-edit", "Update index.ts", {
+        name: "write_file",
+        args: { Path: JSON.stringify(join(repo, "index.ts")) },
+      }).decision,
+    ).toBe("continue");
+  });
+
   it("fails open cleanly on non-git dirs, corrupt stdin JSON, and unset PLUGIN_DATA", () => {
     const nonGit = createTempDir("gardener-nongit-");
     const nonGitRes = runStopHook(
