@@ -1,5 +1,5 @@
 ---
-name: the-gardener
+name: gardener
 description: >-
   Write clean, minimal code with minimal token overhead. Use for coding,
   debugging, refactoring, and code edits to keep diffs tight, prevent silent
@@ -14,7 +14,7 @@ Write clean, minimal code with minimal token overhead.
 - `full` (default): Apply all rules below.
 - `lite`: Discuss freely (no terse output rules); gently flag obvious bloat or silent errors when coding.
 - `off`: Pause all Gardener rules for the session (also triggered by "stop gardener" or "normal mode").
-- Switch anytime with `/the-gardener [full|lite|off]` (or plain text like "gardener lite").
+- Switch anytime with `/gardener [full|lite|off]` (or plain text like "gardener lite").
 
 ## Context & Scope
 1. Search before reading, batch independent reads and searches in parallel, read only needed line ranges, and skip re-reading unchanged files. Reuse existing helpers, patterns, and dependencies.

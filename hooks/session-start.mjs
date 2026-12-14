@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const skillPath = resolve(here, "..", "skills", "the-gardener", "SKILL.md");
+const skillPath = resolve(here, "..", "skills", "gardener", "SKILL.md");
 
 const targetIdx = process.argv.indexOf("--target");
 const target = targetIdx !== -1 ? process.argv[targetIdx + 1] : "claude";

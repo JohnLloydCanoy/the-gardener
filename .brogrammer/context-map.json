@@ -1,6 +1,6 @@
 {
   "project_root": "the-gardener",
-  "generated_at": "2026-12-14T08:50:11.884337Z",
+  "generated_at": "2026-12-14T09:09:34.017375Z",
   "files": [
     ".claude-plugin/marketplace.json",
     ".claude-plugin/plugin.json",
@@ -21,6 +21,7 @@
     "hooks/claude-hooks.json",
     "hooks/session-start.mjs",
     "plugin.json",
+    "skills/gardener-plan/SKILL.md",
     "skills/the-gardener/SKILL.md"
   ]
 }
