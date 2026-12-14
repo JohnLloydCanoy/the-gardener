@@ -1,0 +1,21 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "the-gardener",
+  "version": "1.0.0",
+  "description": "Minimal, clean coding and token-efficiency skill for AI coding agents.",
+  "owner": {
+    "name": "John Lloyd Canoy"
+  },
+  "plugins": [
+    {
+      "name": "the-gardener",
+      "description": "Write clean, minimal code with minimal token overhead.",
+      "author": {
+        "name": "John Lloyd Canoy"
+      },
+      "category": "productivity",
+      "source": "./",
+      "homepage": "https://github.com/JohnLloydCanoy/the-gardener#readme"
+    }
+  ]
+}

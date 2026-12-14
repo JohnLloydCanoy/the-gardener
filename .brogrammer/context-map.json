@@ -1,0 +1,21 @@
+{
+  "project_root": "the-gardener",
+  "generated_at": "2026-12-14T06:50:03.915288Z",
+  "files": [
+    ".gitignore",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.md",
+    "assets/gardener/banner.svg",
+    "assets/gardener/bonsai-sprite.mjs",
+    "assets/gardener/bonsai.svg",
+    "assets/gardener/build-sprites.mjs",
+    "assets/gardener/gardener-sprite.mjs",
+    "assets/gardener/gardener.svg",
+    "assets/gardener/pixel-font.mjs",
+    "assets/logo.svg",
+    "docs/v0.1.0.md",
+    "plugin.json",
+    "rules/AGENTS.md"
+  ]
+}
