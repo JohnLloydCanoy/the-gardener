@@ -1,42 +1,42 @@
 # Contributing to The Gardener
 
-Thank you for contributing to **The Gardener**! Please follow the guidelines below so the repository stays compatible with Antigravity's plugin loader and CI checks.
+Keep changes focused, minimal, and compatible with both **Antigravity** and **Claude Code**.
 
 ## Prerequisites
 
-- **Node.js** `>= 20.0.0`
-- **Git** `>= 2.20`
+- **Git**
+- **Node.js**
 - **Antigravity CLI** (`agy`)
+- **Claude Code CLI** (`claude`, optional for local Claude testing)
 
-## Local Development Setup
+## Local Development & Verification
 
-Clone the repository into a folder named `the-gardener` (so `agy plugin link .` matches the canonical plugin directory name):
+Clone into a folder named `the-gardener` so `agy plugin link .` matches the canonical plugin slug:
 
 ```bash
 git clone https://github.com/JohnLloydCanoy/the-gardener.git
 cd the-gardener
-npm install
-npm run build
 agy plugin validate --strict .
 agy plugin link .
 ```
 
-> Use `agy plugin link .` rather than `agy plugin install .` for local development so Antigravity symlinks your working tree instead of copying `node_modules/` and `.git/`.
-
-## Scripts & Verification
-
-Run these checks before opening a pull request:
+Verify the `SessionStart` hook outputs for both platforms:
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run check-version
-agy plugin validate --strict .
+node hooks/session-start.mjs --target antigravity
+node hooks/session-start.mjs --target claude
 ```
 
-## Important Repository Conventions
+To test locally in Claude Code:
 
-- **Keep contributor docs in `CONTRIBUTING.md` (never root `AGENTS.md` or `GEMINI.md`):** Antigravity loads plugin rules strictly from `rules/` (`rules/AGENTS.md`). Adding a root `AGENTS.md` or `GEMINI.md` triggers an `agy plugin validate --strict .` warning.
-- **Rebuild `dist/gardener.mjs` whenever `src/` changes:** `agy plugin install` clones this repository directly without running `npm install` or a build step. Because `dist/gardener.mjs` is committed as a zero-dependency runtime bundle, always run `npm run build` and commit the updated `dist/gardener.mjs` after editing `src/`.
-- **Keep versions in sync:** `package.json` and `plugin.json` must share the exact same SemVer `version` (checked by `npm run check-version`).
+```bash
+claude --plugin-dir .
+```
+
+> Use `agy plugin link .` rather than `agy plugin install .` for local development so Antigravity symlinks your working tree instead of copying `.git/`.
+
+## Repository Conventions
+
+- **Single source of truth for skills:** Keep skills under `skills/<name>/SKILL.md` with YAML `name` and `description` frontmatter.
+- **Cross-platform hooks:** Keep Antigravity's hook config at root [`hooks.json`](./hooks.json) and Claude Code's at [`hooks/claude-hooks.json`](./hooks/claude-hooks.json) (linked from `.claude-plugin/plugin.json`). Never add `hooks/hooks.json`, root `AGENTS.md`, or root `GEMINI.md`—they trigger `agy plugin validate --strict .` warnings.
+- **Regenerating sprite assets:** After editing `assets/gardener/*-sprite.mjs` or bumping `version` in `plugin.json`, run `node assets/gardener/build-sprites.mjs` to update `assets/gardener/banner.svg` and `assets/logo.svg`.

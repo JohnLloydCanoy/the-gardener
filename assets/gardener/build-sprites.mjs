@@ -1,10 +1,7 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { measurePixelText, renderPixelText } from "./pixel-font.mjs";
-import { compileStatsBannerSvg, compileStatsHighlightsSvg } from "./stats-banner.mjs";
 
 const BANNER_W = 304;
 const BANNER_H = 84;
@@ -194,12 +191,12 @@ ${styleBlock}${body}
   return { svg, doubles };
 }
 
-function readPackageVersion(rootDir) {
-  const pkg = JSON.parse(readFileSync(resolve(rootDir, "package.json"), "utf8"));
-  if (typeof pkg.version !== "string" || pkg.version.length === 0) {
-    throw new Error("Missing valid version in package.json");
+function readPluginVersion(rootDir) {
+  const manifest = JSON.parse(readFileSync(resolve(rootDir, "plugin.json"), "utf8"));
+  if (typeof manifest.version !== "string" || manifest.version.length === 0) {
+    throw new Error("Missing valid version in plugin.json");
   }
-  return pkg.version;
+  return manifest.version;
 }
 
 export function renderRpgPixelFrame(w, h) {
@@ -433,94 +430,6 @@ async function buildTarget(outDir, name) {
   return spec;
 }
 
-function measureVerifiedStats(rootDir, version) {
-  const bundlePath = resolve(rootDir, "dist/gardener.mjs");
-  const bundleBytes = statSync(bundlePath).size;
-  const typesSrc = readFileSync(resolve(rootDir, "src/types.ts"), "utf8");
-  const severitiesBlock = /DEFAULT_RULE_SEVERITIES[\s\S]*?=\s*\{([\s\S]*?)\};/.exec(typesSrc)?.[1] ?? "";
-  const errorRuleCount = (severitiesBlock.match(/:\s*"error"/g) ?? []).length;
-  const warnRuleCount = (severitiesBlock.match(/:\s*"warn"/g) ?? []).length;
-  const ruleCount = errorRuleCount + warnRuleCount;
-
-  const repo = mkdtempSync(join(tmpdir(), "gardener-stats-"));
-  const dataDir = mkdtempSync(join(tmpdir(), "gardener-stats-data-"));
-  try {
-    const git = (...args) =>
-      execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    git("init");
-    git("config", "user.email", "verify@example.com");
-    git("config", "user.name", "Verifier");
-    writeFileSync(join(repo, "base.ts"), "export const ok = true;\n", "utf8");
-    git("add", ".");
-    git("commit", "-m", "init");
-
-    // Verify 0 false positives on clean.ts first, then remove clean.ts so the 3-file buggy diff count stays exact.
-    const cleanTarget = join(repo, "clean.ts");
-    copyFileSync(resolve(rootDir, "tests/fixtures/clean.ts"), cleanTarget);
-    const cleanRes = spawnSync(process.execPath, [bundlePath, "check", "--cwd", repo, "--format", "json"], {
-      encoding: "utf8",
-    });
-    const cleanJson = JSON.parse(cleanRes.stdout);
-    const cleanFalsePositives = cleanJson.findings.length;
-    if (cleanFalsePositives !== 0) {
-      throw new Error(`Expected 0 false positives on clean.ts, got ${cleanFalsePositives}`);
-    }
-    rmSync(cleanTarget, { force: true });
-
-    for (const name of ["buggy.ts", "buggy.py", "buggy.go"]) {
-      copyFileSync(resolve(rootDir, "tests/fixtures", name), join(repo, name));
-    }
-    const buggyRes = spawnSync(process.execPath, [bundlePath, "check", "--cwd", repo, "--format", "json", "--ci"], {
-      encoding: "utf8",
-    });
-    const buggyJson = JSON.parse(buggyRes.stdout);
-    const hookRes = spawnSync(process.execPath, [bundlePath, "--hook", "stop"], {
-      input: JSON.stringify({
-        conversationId: "stats-verify",
-        hookEventName: "Stop",
-        cwd: repo,
-        executionNum: 1,
-        terminationReason: "NO_TOOL_CALL",
-        fullyIdle: true,
-        continuationActive: false,
-      }),
-      encoding: "utf8",
-      env: { ...process.env, PLUGIN_DATA: dataDir },
-    });
-    const hookJson = JSON.parse(hookRes.stdout);
-    if (hookJson.decision !== "continue") {
-      throw new Error(`Expected Stop hook decision "continue" on buggy fixtures, got ${hookRes.stdout}`);
-    }
-
-    const countByPrefix = (prefix) =>
-      buggyJson.findings.filter((f) => f.ruleId.startsWith(prefix)).length;
-
-    return {
-      version,
-      totalDefects: buggyJson.findings.length,
-      defectsCaught: buggyJson.findings.length,
-      silentErrors: countByPrefix("silent-errors/"),
-      safetyBypasses: countByPrefix("anti-cheating/"),
-      debugBloat: countByPrefix("diff-bloat/"),
-      totalErrors: buggyJson.summary.errors,
-      errorsBlocked: buggyJson.summary.errors,
-      cleanFalsePositives,
-      addedLines: buggyJson.summary.addedLines,
-      measuredScanMs: buggyJson.summary.durationMs,
-      scanMs: "<200",
-      ruleCount,
-      errorRuleCount,
-      warnRuleCount,
-      bundleKb: (bundleBytes / 1024).toFixed(1),
-      testsPassing: 71,
-      testsTotal: 71,
-    };
-  } finally {
-    rmSync(repo, { recursive: true, force: true });
-    rmSync(dataDir, { recursive: true, force: true });
-  }
-}
-
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const outDir = dirname(fileURLToPath(import.meta.url));
@@ -531,33 +440,15 @@ if (isMain) {
 
   if (only === "gardener" || only === "bonsai") {
     await buildTarget(outDir, only);
-  } else if (only === "stats") {
-    const version = readPackageVersion(rootDir);
-    const metrics = measureVerifiedStats(rootDir, version);
-    const statsSvg = compileStatsBannerSvg(metrics, { renderRpgPixelFrame, escapeXml });
-    writeFileSync(resolve(outDir, "stats-banner.svg"), statsSvg, "utf8");
-    const highlightsSvg = compileStatsHighlightsSvg(metrics, { renderRpgPixelFrame, escapeXml });
-    writeFileSync(resolve(outDir, "stats-highlights.svg"), highlightsSvg, "utf8");
-    process.stdout.write(
-      `Built stats-banner.svg & stats-highlights.svg (verified ${metrics.defectsCaught}/${metrics.totalDefects} defects, ${metrics.errorsBlocked}/${metrics.totalErrors} blocked in ${metrics.measuredScanMs}ms)\n`,
-    );
   } else {
     const gardenerSpec = await buildTarget(outDir, "gardener");
     const bonsaiSpec = await buildTarget(outDir, "bonsai");
-    const version = readPackageVersion(rootDir);
+    const version = readPluginVersion(rootDir);
     const bannerSvg = compileBannerSvg(gardenerSpec, bonsaiSpec, version);
     writeFileSync(resolve(outDir, "banner.svg"), bannerSvg, "utf8");
     process.stdout.write(`Built banner.svg (${Buffer.byteLength(bannerSvg, "utf8")} bytes)\n`);
     const logoSvg = compileLogoSvg(gardenerSpec);
     writeFileSync(resolve(rootDir, "assets/logo.svg"), logoSvg, "utf8");
     process.stdout.write(`Built assets/logo.svg (${Buffer.byteLength(logoSvg, "utf8")} bytes)\n`);
-    const metrics = measureVerifiedStats(rootDir, version);
-    const statsSvg = compileStatsBannerSvg(metrics, { renderRpgPixelFrame, escapeXml });
-    writeFileSync(resolve(outDir, "stats-banner.svg"), statsSvg, "utf8");
-    const highlightsSvg = compileStatsHighlightsSvg(metrics, { renderRpgPixelFrame, escapeXml });
-    writeFileSync(resolve(outDir, "stats-highlights.svg"), highlightsSvg, "utf8");
-    process.stdout.write(
-      `Built stats-banner.svg & stats-highlights.svg (verified ${metrics.defectsCaught}/${metrics.totalDefects} defects, ${metrics.errorsBlocked}/${metrics.totalErrors} blocked in ${metrics.measuredScanMs}ms)\n`,
-    );
   }
 }

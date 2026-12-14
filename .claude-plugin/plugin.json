@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin.json",
+  "name": "the-gardener",
+  "version": "0.2.0",
+  "description": "Write clean, minimal code with minimal token overhead.",
+  "author": {
+    "name": "John Lloyd Canoy",
+    "url": "https://github.com/JohnLloydCanoy"
+  },
+  "homepage": "https://github.com/JohnLloydCanoy/the-gardener#readme",
+  "repository": "https://github.com/JohnLloydCanoy/the-gardener",
+  "license": "MIT",
+  "hooks": "./hooks/claude-hooks.json",
+  "keywords": [
+    "code-quality",
+    "clean-code",
+    "token-efficiency",
+    "guardrails",
+    "skills"
+  ]
+}
