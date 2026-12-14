@@ -1,7 +1,9 @@
 {
   "project_root": "the-gardener",
-  "generated_at": "2026-12-14T06:50:03.915288Z",
+  "generated_at": "2026-12-14T08:50:11.884337Z",
   "files": [
+    ".claude-plugin/marketplace.json",
+    ".claude-plugin/plugin.json",
     ".gitignore",
     "CONTRIBUTING.md",
     "LICENSE",
@@ -15,7 +17,10 @@
     "assets/gardener/pixel-font.mjs",
     "assets/logo.svg",
     "docs/v0.1.0.md",
+    "hooks.json",
+    "hooks/claude-hooks.json",
+    "hooks/session-start.mjs",
     "plugin.json",
-    "rules/AGENTS.md"
+    "skills/the-gardener/SKILL.md"
   ]
 }
