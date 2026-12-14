@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "the-gardener",
   "displayName": "The Gardener",
-  "version": "1.0.0",
-  "description": "Just like a gardener tending your backyard, The Gardener gives your AI clear coding rules to keep every diff tight, clean, and free of silent errors, safety bypasses, and debug bloat.",
+  "version": "0.2.0",
+  "description": "Write clean, minimal code with minimal token overhead.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "John Lloyd Canoy",
@@ -15,8 +15,8 @@
   "keywords": [
     "code-quality",
     "clean-code",
-    "error-handling",
+    "token-efficiency",
     "guardrails",
-    "rules"
+    "skills"
   ]
 }
