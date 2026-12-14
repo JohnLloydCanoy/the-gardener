@@ -1,15 +1,17 @@
 # Contributing to The Gardener
 
-Thank you for contributing to **The Gardener**! Please follow the guidelines below so the repository stays compatible with Antigravity's plugin loader.
+Keep changes focused, minimal, and compatible with both **Antigravity** and **Claude Code**.
 
 ## Prerequisites
 
 - **Git**
+- **Node.js**
 - **Antigravity CLI** (`agy`)
+- **Claude Code CLI** (`claude`, optional for local Claude testing)
 
-## Local Development Setup
+## Local Development & Verification
 
-Clone the repository into a folder named `the-gardener` (so `agy plugin link .` matches the canonical plugin directory name):
+Clone into a folder named `the-gardener` so `agy plugin link .` matches the canonical plugin slug:
 
 ```bash
 git clone https://github.com/JohnLloydCanoy/the-gardener.git
@@ -18,17 +20,23 @@ agy plugin validate --strict .
 agy plugin link .
 ```
 
-> Use `agy plugin link .` rather than `agy plugin install .` for local development so Antigravity symlinks your working tree instead of copying `.git/`.
-
-## Verification
-
-Run strict plugin validation before opening a pull request:
+Verify the `SessionStart` hook outputs for both platforms:
 
 ```bash
-agy plugin validate --strict .
+node hooks/session-start.mjs --target antigravity
+node hooks/session-start.mjs --target claude
 ```
 
-## Important Repository Conventions
+To test locally in Claude Code:
 
-- **Keep contributor docs in `CONTRIBUTING.md` (never root `AGENTS.md` or `GEMINI.md`):** Antigravity loads plugin rules strictly from `rules/` (`rules/AGENTS.md`). Adding a root `AGENTS.md` or `GEMINI.md` triggers an `agy plugin validate --strict .` warning.
-- **Regenerating sprite assets (optional):** If you edit `assets/gardener/*-sprite.mjs` or bump `version` in `plugin.json`, run `node assets/gardener/build-sprites.mjs` to update `assets/gardener/banner.svg` and `assets/logo.svg`.
+```bash
+claude --plugin-dir .
+```
+
+> Use `agy plugin link .` rather than `agy plugin install .` for local development so Antigravity symlinks your working tree instead of copying `.git/`.
+
+## Repository Conventions
+
+- **Single source of truth for skills:** Keep skills under `skills/<name>/SKILL.md` with YAML `name` and `description` frontmatter.
+- **Cross-platform hooks:** Keep Antigravity's hook config at root [`hooks.json`](./hooks.json) and Claude Code's at [`hooks/claude-hooks.json`](./hooks/claude-hooks.json) (linked from `.claude-plugin/plugin.json`). Never add `hooks/hooks.json`, root `AGENTS.md`, or root `GEMINI.md`—they trigger `agy plugin validate --strict .` warnings.
+- **Regenerating sprite assets:** After editing `assets/gardener/*-sprite.mjs` or bumping `version` in `plugin.json`, run `node assets/gardener/build-sprites.mjs` to update `assets/gardener/banner.svg` and `assets/logo.svg`.
