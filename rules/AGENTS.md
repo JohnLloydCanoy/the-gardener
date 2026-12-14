@@ -16,10 +16,6 @@ Read the surrounding code first. Reuse existing helpers and patterns instead of 
 6. Never hardcode secrets, validate untrusted input, avoid string-built queries or commands, and never weaken auth checks.
 7. Bug fixes: inspect every caller of the function or module you touch before making changes so you do not break other paths or miss related failures. Fix the underlying root cause once in the shared code instead of adding workarounds at individual call sites.
 
-## When the Stop hook blocks you
-
-Fix the underlying bug directly—never delete a skipped test, weaken an assertion, or silence a check just to get past the gate. Only add `// gardener-ignore-next-line <rule-id>` (or `# gardener-ignore-next-line <rule-id>`) with a brief reason when the pattern is strictly intentional.
-
 ## Never remove
 
 Existing behavior outside your task, public APIs, validation at trust boundaries, or real error handling.
