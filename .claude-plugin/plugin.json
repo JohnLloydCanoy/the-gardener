@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin.json",
   "name": "the-gardener",
-  "version": "1.0.0",
+  "version": "0.2.0",
   "description": "Write clean, minimal code with minimal token overhead.",
   "author": {
     "name": "John Lloyd Canoy",
